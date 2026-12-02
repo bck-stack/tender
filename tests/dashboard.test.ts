@@ -71,6 +71,30 @@ describe("Seller dashboard and receipts", () => {
 
     const recRes = await app(new Request(`http://localhost/receipt/${invoice.id}`), {});
     expect(recRes.status).toBe(200);
-    expect(await recRes.text()).toContain("5mockConfirmedSig999");
+    const recHtml = await recRes.text();
+    expect(recHtml).toContain("5mockConfirmedSig999");
+    expect(recHtml).toContain("swapped on Jupiter inside the same transaction; Tender never holds your money");
+  });
+
+  it("renders newcomer seller onboarding with searchable currencies & Data by CoinGecko API", async () => {
+    const fetchFn: typeof fetch = async (input) => {
+      if (String(input).includes("/supported_vs_currencies")) {
+        return new Response(JSON.stringify(loadBody("supported_vs_currencies.json")), { status: 200 });
+      }
+      return new Response("not found", { status: 404 });
+    };
+    const app = createTenderApp({ store: new MemoryInvoiceStore(), fetchFn });
+
+    const homeHtml = await (await app(new Request("http://localhost/"), {})).text();
+    expect(homeHtml).toContain("Get paid in crypto, receive dollars.");
+    expect(homeHtml).toContain("USDC is a digital dollar: 1 USDC ≈ $1. You'll receive exactly the amount you ask for.");
+    expect(homeHtml).toContain('list="currency-list"');
+    expect(homeHtml).toContain("Share to WhatsApp");
+
+    const curJson = (await (await app(new Request("http://localhost/api/currencies"), {})).json()) as {
+      currencies: string[];
+    };
+    expect(curJson.currencies).toContain("EUR");
+    expect(curJson.currencies).toContain("USD");
   });
 });
