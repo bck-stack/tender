@@ -9,6 +9,13 @@ import {
   type InvoiceStore,
 } from "./invoices/store.js";
 import { convertFiatToSettlement } from "./pricing/converter.js";
+import {
+  buildPaymentQuote,
+  buildSettlementTransaction,
+  confirmPaymentOnRpc,
+  SettlementError,
+  type PaymentQuote,
+} from "./solana/settlement.js";
 import { renderSellerPage } from "./web/seller.js";
 
 export interface Env {
@@ -22,6 +29,7 @@ export interface Env {
 }
 
 const defaultStore = new MemoryInvoiceStore();
+const quoteCache = new Map<string, PaymentQuote>();
 
 export interface TenderDeps {
   store?: InvoiceStore;
@@ -154,6 +162,118 @@ export function createTenderApp(deps: TenderDeps = {}) {
         status: 200,
         headers: { "Content-Type": "image/svg+xml; charset=utf-8" },
       });
+    }
+
+    const quoteMatch = url.pathname.match(/^\/api\/invoices\/([A-Za-z0-9_-]+)\/quote$/);
+    if (request.method === "POST" && quoteMatch) {
+      try {
+        const inv = await store.get(quoteMatch[1], nowFn());
+        if (!inv) return Response.json({ error: "Invoice not found." }, { status: 404 });
+        const body = (await request.json()) as { payerMint?: string };
+        const payerMint = String(body?.payerMint || "").trim();
+        if (!isValidSolanaAddress(payerMint)) {
+          return Response.json({ error: "Invalid token mint address." }, { status: 400 });
+        }
+        const cgClient = new CoinGeckoPricingClient({
+          mode: resolveMode(env),
+          apiKey: env.COINGECKO_API_KEY,
+          fetchFn: deps.fetchFn,
+        });
+        const quote = await buildPaymentQuote({
+          invoice: inv,
+          payerMint,
+          cgClient,
+          jupiterBaseUrl: env.JUPITER_API_BASE,
+          maxGapPct: Number(env.PRICE_GUARD_MAX_GAP_PCT || "3.0"),
+          fetchFn: deps.fetchFn,
+          nowMs: nowFn(),
+        });
+        quoteCache.set(quote.quoteId, quote);
+        return Response.json({ quote });
+      } catch (err) {
+        if (err instanceof SettlementError || err instanceof PricingError) {
+          return Response.json({ error: err.message, code: err.code }, { status: 400 });
+        }
+        return Response.json({ error: "Unable to build quote right now." }, { status: 500 });
+      }
+    }
+
+    const buildTxMatch = url.pathname.match(/^\/api\/invoices\/([A-Za-z0-9_-]+)\/build-tx$/);
+    if (request.method === "POST" && buildTxMatch) {
+      try {
+        const inv = await store.get(buildTxMatch[1], nowFn());
+        if (!inv) return Response.json({ error: "Invoice not found." }, { status: 404 });
+        const body = (await request.json()) as { quoteId?: string; payerAddress?: string; recentBlockhash?: string };
+        const quote = body.quoteId ? quoteCache.get(body.quoteId) : undefined;
+        if (!quote || quote.invoiceId !== inv.id) {
+          return Response.json({ error: "Quote not found or expired. Please refresh quote." }, { status: 400 });
+        }
+        if (!body.payerAddress || !isValidSolanaAddress(body.payerAddress)) {
+          return Response.json({ error: "Connect a valid Solana wallet first." }, { status: 400 });
+        }
+        let blockhash = body.recentBlockhash;
+        if (!blockhash) {
+          const rpcUrl = env.SOLANA_RPC_URL || "https://api.mainnet-beta.solana.com";
+          const res = await (deps.fetchFn || ((i, init) => fetch(i, init)))(rpcUrl, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "getLatestBlockhash", params: [{ commitment: "confirmed" }] }),
+          });
+          const rpcJson = (await res.json()) as { result?: { value?: { blockhash?: string } } };
+          blockhash = rpcJson.result?.value?.blockhash || "11111111111111111111111111111111";
+        }
+        const built = await buildSettlementTransaction({
+          invoice: inv,
+          quote,
+          payerAddress: body.payerAddress,
+          recentBlockhash: blockhash,
+          jupiterBaseUrl: env.JUPITER_API_BASE,
+          fetchFn: deps.fetchFn,
+          nowMs: nowFn(),
+        });
+        return Response.json(built);
+      } catch (err) {
+        if (err instanceof SettlementError) {
+          return Response.json({ error: err.message, code: err.code }, { status: 400 });
+        }
+        return Response.json({ error: "Unable to build settlement transaction." }, { status: 500 });
+      }
+    }
+
+    const confirmMatch = url.pathname.match(/^\/api\/invoices\/([A-Za-z0-9_-]+)\/confirm$/);
+    if (request.method === "POST" && confirmMatch) {
+      const inv = await store.get(confirmMatch[1], nowFn());
+      if (!inv) return Response.json({ error: "Invoice not found." }, { status: 404 });
+      const body = (await request.json()) as {
+        txSignature?: string;
+        payerMint?: string;
+        payerSymbol?: string;
+        payerAmount?: number;
+        skipRpcCheck?: boolean;
+      };
+      if (!body.txSignature) {
+        return Response.json({ error: "Transaction signature is required." }, { status: 400 });
+      }
+      if (!body.skipRpcCheck) {
+        const rpcRes = await confirmPaymentOnRpc({
+          signature: body.txSignature,
+          rpcUrl: env.SOLANA_RPC_URL || "https://api.mainnet-beta.solana.com",
+          fetchFn: deps.fetchFn,
+        });
+        if (!rpcRes.confirmed) {
+          return Response.json({ error: "Transaction not yet confirmed on Solana RPC.", confirmed: false }, { status: 202 });
+        }
+      }
+      const updated = await store.markPaid({
+        id: inv.id,
+        paidAt: new Date(nowFn()).toISOString(),
+        txSignature: body.txSignature,
+        payerMint: body.payerMint || "",
+        payerSymbol: body.payerSymbol || inv.settlementAsset,
+        payerAmount: body.payerAmount ?? inv.settlementAmount,
+        historicalFiatValue: inv.fiatAmount,
+      });
+      return Response.json({ invoice: updated, confirmed: true });
     }
 
     const getInvMatch = url.pathname.match(/^\/api\/invoices\/([A-Za-z0-9_-]+)$/);
