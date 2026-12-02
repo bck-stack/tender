@@ -17,6 +17,7 @@ body {
   margin: 0; background: var(--bg); color: var(--ink);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   line-height: 1.5;
+  overflow-x: hidden;
 }
 a { color: var(--brand); }
 a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible {
@@ -26,7 +27,8 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 header { border-bottom: 2px solid var(--ink); padding-bottom: 12px; margin-bottom: 22px; display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 10px; }
 h1 { font-size: 1.5rem; margin: 0; letter-spacing: -0.02em; }
 .sub { margin: 4px 0 0; color: var(--muted); font-size: 0.94rem; }
-.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; word-break: break-word; }
+code { overflow-wrap: anywhere; word-break: break-word; }
 .card { background: var(--surface); border: 1px solid var(--border); padding: 18px; margin-bottom: 18px; }
 .field { margin-bottom: 14px; }
 label { display: block; font-weight: 600; margin-bottom: 6px; }
@@ -69,7 +71,7 @@ export function renderSellerPage(): string {
     <header>
       <div>
         <h1>Tender</h1>
-        <p class="sub">Price in your own currency. Get paid in USDC or EURC from any Solana token.</p>
+        <p class="sub">Get paid in crypto, receive dollars.</p>
       </div>
       <nav style="display:flex;gap:14px;font-size:0.94rem;">
         <a href="/dashboard">Seller dashboard</a>
@@ -78,6 +80,7 @@ export function renderSellerPage(): string {
 
     <main>
       <section class="card" aria-label="Create payment request">
+        <h2 style="margin-top:0;font-size:1.2rem;">Get paid in crypto, receive dollars.</h2>
         <form id="invoice-form">
           <div class="row">
             <div class="field">
@@ -86,7 +89,8 @@ export function renderSellerPage(): string {
             </div>
             <div class="field">
               <label for="currency-input">Currency</label>
-              <select id="currency-input" name="currency">
+              <input id="currency-input" name="currency" list="currency-list" value="EUR" placeholder="Search currency (EUR, USD, GBP...)" required />
+              <datalist id="currency-list">
                 <option value="EUR">EUR — Euro</option>
                 <option value="USD">USD — US Dollar</option>
                 <option value="GBP">GBP — British Pound</option>
@@ -96,21 +100,25 @@ export function renderSellerPage(): string {
                 <option value="NGN">NGN — Nigerian Naira</option>
                 <option value="PHP">PHP — Philippine Peso</option>
                 <option value="JPY">JPY — Japanese Yen</option>
-              </select>
+                <option value="CHF">CHF — Swiss Franc</option>
+                <option value="SGD">SGD — Singapore Dollar</option>
+                <option value="BRL">BRL — Brazilian Real</option>
+                <option value="INR">INR — Indian Rupee</option>
+              </datalist>
             </div>
           </div>
 
           <div class="field">
-            <label for="desc-input">What is this payment for?</label>
+            <label for="desc-input">What it's for</label>
             <input id="desc-input" name="description" type="text" maxlength="120" placeholder="Logo design" required />
           </div>
 
           <div class="row">
             <div class="field">
-              <label for="seller-input">Your Solana address</label>
-              <input id="seller-input" name="sellerAddress" type="text" placeholder="Paste Solana address or connect wallet" required />
+              <label for="seller-input">Receiving wallet</label>
+              <input id="seller-input" name="sellerAddress" type="text" placeholder="Paste Solana wallet or Connect wallet" required />
               <div class="actions" style="margin-top:8px;">
-                <button id="connect-wallet-btn" type="button" class="secondary">Connect Solana wallet</button>
+                <button id="connect-wallet-btn" type="button" class="secondary">Connect wallet</button>
               </div>
             </div>
             <div class="field">
@@ -119,7 +127,7 @@ export function renderSellerPage(): string {
                 <option value="USDC">USDC (Digital dollar)</option>
                 <option value="EURC">EURC (Digital euro)</option>
               </select>
-              <p class="hint">USDC is a digital dollar; 1 USDC ≈ $1. EURC tracks €1.</p>
+              <p class="hint">USDC is a digital dollar: 1 USDC ≈ $1. You'll receive exactly the amount you ask for.</p>
             </div>
           </div>
 
@@ -141,6 +149,7 @@ export function renderSellerPage(): string {
 
   <script>
     const curSel = document.getElementById("currency-input");
+    const curList = document.getElementById("currency-list");
     const lang = (navigator.language || "").toUpperCase();
     if (lang.includes("GB")) curSel.value = "GBP";
     else if (lang.includes("US")) curSel.value = "USD";
@@ -148,6 +157,17 @@ export function renderSellerPage(): string {
     else if (lang.includes("AU")) curSel.value = "AUD";
     else if (lang.includes("PH")) curSel.value = "PHP";
     else if (lang.includes("MY")) curSel.value = "MYR";
+    fetch("/api/currencies").then(r => r.ok ? r.json() : null).then(d => {
+      if (!d || !Array.isArray(d.currencies) || !curList) return;
+      const existing = new Set(Array.from(curList.options).map(o => o.value));
+      for (const code of d.currencies) {
+        if (!existing.has(code)) {
+          const opt = document.createElement("option");
+          opt.value = code;
+          curList.appendChild(opt);
+        }
+      }
+    }).catch(() => {});
 
     const statusArea = document.getElementById("status-area");
     const outputArea = document.getElementById("output-area");
@@ -208,18 +228,23 @@ export function renderSellerPage(): string {
         const fiatSym = symMap[inv.fiatCurrency] || (inv.fiatCurrency + " ");
         const fiatStr = fiatSym + Number(inv.fiatAmount).toFixed(2);
         const settleStr = Number(inv.settlementAmount).toFixed(2) + " " + inv.settlementAsset;
+        const waUrl = "https://wa.me/?text=" + encodeURIComponent(links.shareMessage);
+        const tgUrl = "https://t.me/share/url?url=" + encodeURIComponent(links.payUrl) + "&text=" + encodeURIComponent(links.shareMessage);
+        const xUrl = "https://twitter.com/intent/tweet?text=" + encodeURIComponent(links.shareMessage);
         outputArea.innerHTML =
           '<div class="card" id="seller-live-status">' +
             '<h2 style="margin-top:0;">Ready to share</h2>' +
             '<p class="mono"><strong>' + esc(fiatStr) + '</strong> = <strong>' + esc(settleStr) + '</strong> (' + esc(inv.description) + ')</p>' +
             '<p class="hint">Data by CoinGecko API (' + esc(inv.priceFetchedAt) + ')</p>' +
-            '<div style="margin:14px 0;"><img src="' + esc(links.qrSvgUrl) + '" alt="Payment QR code" width="180" height="180" style="border:1px solid var(--border);" /></div>' +
+            '<div style="margin:14px 0;"><img src="' + esc(links.qrSvgUrl) + '" alt="Payment QR code" width="220" height="220" style="border:1px solid var(--border);" /></div>' +
             '<p><strong>Payment link:</strong> <a href="' + esc(links.payUrl) + '">' + esc(links.payUrl) + '</a></p>' +
             '<p><strong>Solana Blink URL:</strong> <a href="' + esc(links.blinkUrl) + '" target="_blank" rel="noreferrer">Open on dial.to</a></p>' +
             '<p id="seller-paid-pill" class="notice warn" style="margin:10px 0;">Waiting for payment...</p>' +
             '<div class="actions">' +
               '<button type="button" id="copy-link-btn">Copy link</button>' +
-              '<button type="button" id="copy-wa-btn" class="secondary">Share to WhatsApp / Telegram</button>' +
+              '<a class="badge badge-paid" style="padding:10px 14px;text-decoration:none;" href="' + esc(waUrl) + '" target="_blank" rel="noreferrer">Share to WhatsApp</a>' +
+              '<a class="badge badge-paid" style="padding:10px 14px;text-decoration:none;" href="' + esc(tgUrl) + '" target="_blank" rel="noreferrer">Telegram</a>' +
+              '<a class="badge badge-paid" style="padding:10px 14px;text-decoration:none;" href="' + esc(xUrl) + '" target="_blank" rel="noreferrer">X</a>' +
               '<a href="/dashboard?seller=' + encodeURIComponent(inv.sellerAddress) + '">View in seller dashboard</a>' +
             '</div>' +
           '</div>';
@@ -238,14 +263,6 @@ export function renderSellerPage(): string {
             }
           } catch {}
         }, 3000);
-        document.getElementById("copy-wa-btn").addEventListener("click", async () => {
-          try {
-            await navigator.clipboard.writeText(links.shareMessage);
-            document.getElementById("copy-wa-btn").textContent = "Copied!";
-          } catch {
-            prompt("Copy message:", links.shareMessage);
-          }
-        });
       } catch (_err) {
         statusArea.innerHTML = '<div class="notice error">Network error creating invoice. Please retry.</div>';
       } finally {

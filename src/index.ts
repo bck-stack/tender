@@ -189,6 +189,22 @@ export function createTenderApp(deps: TenderDeps = {}) {
       });
     }
 
+    if (request.method === "GET" && url.pathname === "/api/currencies") {
+      try {
+        const cgClient = new CoinGeckoPricingClient({
+          mode: resolveMode(env),
+          apiKey: env.COINGECKO_API_KEY,
+          fetchFn: deps.fetchFn,
+        });
+        const supported = await cgClient.getSupportedVsCurrencies();
+        return Response.json({ currencies: supported.value.map((c) => c.toUpperCase()) });
+      } catch {
+        return Response.json({
+          currencies: ["USD", "EUR", "GBP", "CAD", "AUD", "MYR", "NGN", "PHP", "JPY", "CHF", "SGD", "BRL", "INR"],
+        });
+      }
+    }
+
     if (request.method === "GET" && url.pathname === "/") {
       return new Response(renderSellerPage(), {
         status: 200,
