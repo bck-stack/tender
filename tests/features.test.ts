@@ -29,7 +29,7 @@ function makeInvoice(overrides: Partial<InvoiceRecord> = {}): InvoiceRecord {
   };
 }
 
-describe("Extended features", () => {
+describe("Timeline Blink, monthly tax export and price tag features", () => {
   it("filters dashboard and CSV export by YYYY-MM month and renders Download this month CTA", async () => {
     const store = new MemoryInvoiceStore();
     await store.create(
