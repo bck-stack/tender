@@ -1,0 +1,9 @@
+name = "tender"
+main = "src/index.ts"
+compatibility_date = "2025-02-14"
+compatibility_flags = ["nodejs_compat"]
+
+[[d1_databases]]
+binding = "TENDER_DB"
+database_name = "tender-db"
+database_id = "local-tender-db"

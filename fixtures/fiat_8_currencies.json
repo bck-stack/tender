@@ -1,0 +1,37 @@
+{
+  "request_url": "https://pro-api.coingecko.com/api/v3/simple/price?ids=usd-coin,euro-coin,solana&vs_currencies=usd,eur,gbp,cad,aud,myr,ngn,php",
+  "recorded_at": "2026-12-02T18:22:12.248Z",
+  "status_code": 200,
+  "body": {
+    "usd-coin": {
+      "usd": 0.999524,
+      "eur": 0.922002,
+      "gbp": 0.767836,
+      "cad": 1.42,
+      "aud": 1.5,
+      "myr": 4.16,
+      "ngn": 1355.8,
+      "php": 63.97
+    },
+    "euro-coin": {
+      "usd": 1.084,
+      "eur": 0.999467,
+      "gbp": 0.832348,
+      "cad": 1.54,
+      "aud": 1.63,
+      "myr": 4.51,
+      "ngn": 1469.72,
+      "php": 69.34
+    },
+    "solana": {
+      "usd": 72.11,
+      "eur": 66.52,
+      "gbp": 55.39,
+      "cad": 102.61,
+      "aud": 108.52,
+      "myr": 300.16,
+      "ngn": 97813,
+      "php": 4614.99
+    }
+  }
+}

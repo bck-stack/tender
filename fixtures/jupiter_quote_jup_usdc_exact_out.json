@@ -1,0 +1,46 @@
+{
+  "request_url": "https://lite-api.jup.ag/swap/v1/quote?inputMint=JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN&outputMint=EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v&amount=10000000&swapMode=ExactOut&slippageBps=50",
+  "recorded_at": "2026-12-02T18:22:19.612Z",
+  "status_code": 200,
+  "body": {
+    "inputMint": "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
+    "inAmount": "42249796",
+    "outputMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+    "outAmount": "10000000",
+    "otherAmountThreshold": "42461045",
+    "swapMode": "ExactOut",
+    "slippageBps": 50,
+    "platformFee": null,
+    "priceImpactPct": "0.0007849497593883728104213586",
+    "routePlan": [
+      {
+        "swapInfo": {
+          "ammKey": "4Ui9QdDNuUaAGqCPcDSp191QrixLzQiLxJ1Gnqvz3szP",
+          "label": "Whirlpool",
+          "inputMint": "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
+          "outputMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+          "inAmount": "42249796",
+          "outAmount": "10000000",
+          "updateContextSlot": "476667463"
+        },
+        "percent": 100,
+        "bps": null
+      }
+    ],
+    "contextSlot": 476667568,
+    "timeTaken": 0.001296525,
+    "swapUsdValue": "9.995083001301860",
+    "mostReliableAmmsQuoteReport": {
+      "info": {
+        "BZtgQEyS6eXUXicYPHecYQ7PybqodXQMvkjUbP4R8mUU": "10010316",
+        "C8Gr6AUuq9hEdSYJzoEpNcdjpojPZwqG5MtQbeouNNwg": "SwapMode is ExactOut and this AMM does not support it."
+      }
+    },
+    "longtailMarketQuoteReport": null,
+    "useIncurredSlippageForQuoting": null,
+    "useRewards": null,
+    "loadedLongtailToken": false,
+    "instructionVersion": null,
+    "transactionVersion": 0
+  }
+}

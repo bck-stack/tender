@@ -1,0 +1,108 @@
+{
+  "request_url": "https://pro-api.coingecko.com/api/v3/onchain/networks/solana/tokens/DXdeLVuD7qYA8iysm28j3aTTewHsEoYUjX2Qi3Wspump/pools?page=1",
+  "recorded_at": "2026-12-02T18:22:18.542Z",
+  "status_code": 200,
+  "body": {
+    "data": [
+      {
+        "id": "solana_GoHSseSeyU31HXiHDBPLM3bmfGtpQgXV5Z3DC3iaMpAf",
+        "type": "pool",
+        "attributes": {
+          "base_token_price_usd": "0.000002017641104",
+          "base_token_price_native_currency": "0.0000000279862497625792",
+          "quote_token_price_usd": "72.094014775973016776682376134632140136933352441",
+          "quote_token_price_native_currency": "1.0",
+          "base_token_price_quote_token": "0.00000002798624976",
+          "quote_token_price_base_token": "35731832.8994946",
+          "address": "GoHSseSeyU31HXiHDBPLM3bmfGtpQgXV5Z3DC3iaMpAf",
+          "name": "Hikigaeru / SOL",
+          "pool_created_at": "2026-12-02T18:05:32Z",
+          "token_price_usd": "0.000002017641104",
+          "fdv_usd": null,
+          "market_cap_usd": null,
+          "price_change_percentage": {
+            "m5": "0",
+            "m15": "-13.182",
+            "m30": "-13.182",
+            "h1": "-13.18",
+            "h6": "-13.18",
+            "h24": "-13.18"
+          },
+          "transactions": {
+            "m5": {
+              "buys": 0,
+              "sells": 0,
+              "buyers": 0,
+              "sellers": 0,
+              "unique_traders": 0
+            },
+            "m15": {
+              "buys": 113,
+              "sells": 199,
+              "buyers": 100,
+              "sellers": 67,
+              "unique_traders": 114
+            },
+            "m30": {
+              "buys": 113,
+              "sells": 199,
+              "buyers": 100,
+              "sellers": 67,
+              "unique_traders": 114
+            },
+            "h1": {
+              "buys": 113,
+              "sells": 199,
+              "buyers": 100,
+              "sellers": 67,
+              "unique_traders": 114
+            },
+            "h6": {
+              "buys": 113,
+              "sells": 199,
+              "buyers": 100,
+              "sellers": 67,
+              "unique_traders": 114
+            },
+            "h24": {
+              "buys": 113,
+              "sells": 199,
+              "buyers": 100,
+              "sellers": 67,
+              "unique_traders": 114
+            }
+          },
+          "volume_usd": {
+            "m5": "0.0",
+            "m15": "12397.8322076768",
+            "m30": "12397.8322076768",
+            "h1": "12397.8322076768",
+            "h6": "12397.8322076768",
+            "h24": "12397.8322076768"
+          },
+          "reserve_in_usd": "1607.3538"
+        },
+        "relationships": {
+          "base_token": {
+            "data": {
+              "id": "solana_DXdeLVuD7qYA8iysm28j3aTTewHsEoYUjX2Qi3Wspump",
+              "type": "token"
+            }
+          },
+          "quote_token": {
+            "data": {
+              "id": "solana_So11111111111111111111111111111111111111112",
+              "type": "token"
+            }
+          },
+          "dex": {
+            "data": {
+              "id": "pump-fun",
+              "type": "dex"
+            }
+          }
+        }
+      }
+    ]
+  }
+}
