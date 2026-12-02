@@ -1,3 +1,16 @@
+import { z } from "zod";
+import { CoinGeckoPricingClient, PricingError, type CoinGeckoMode } from "./coingecko/client.js";
+import { buildInvoiceShareLinks, renderPaymentQrSvg } from "./invoices/links.js";
+import {
+  D1InvoiceStore,
+  isValidSolanaAddress,
+  MemoryInvoiceStore,
+  type InvoiceRecord,
+  type InvoiceStore,
+} from "./invoices/store.js";
+import { convertFiatToSettlement } from "./pricing/converter.js";
+import { renderSellerPage } from "./web/seller.js";
+
 export interface Env {
   TENDER_DB?: D1Database;
   COINGECKO_API_KEY?: string;
@@ -8,16 +21,156 @@ export interface Env {
   PRICE_GUARD_MAX_GAP_PCT?: string;
 }
 
-export async function handleRequest(request: Request, env: Env): Promise<Response> {
-  const url = new URL(request.url);
-  if (url.pathname === "/api/health") {
-    return Response.json({
-      ok: true,
-      service: "tender",
-      mode: env.COINGECKO_API_MODE || "public",
-    });
-  }
-  return new Response("Tender Worker ready", { status: 200 });
+const defaultStore = new MemoryInvoiceStore();
+
+export interface TenderDeps {
+  store?: InvoiceStore;
+  fetchFn?: typeof fetch;
+  nowFn?: () => number;
+}
+
+function getStore(env: Env, deps?: TenderDeps): InvoiceStore {
+  if (deps?.store) return deps.store;
+  if (env.TENDER_DB) return new D1InvoiceStore(env.TENDER_DB);
+  return defaultStore;
+}
+
+function resolveMode(env: Env): CoinGeckoMode {
+  const m = (env.COINGECKO_API_MODE || "").trim().toLowerCase();
+  if (m === "pro" && env.COINGECKO_API_KEY) return "pro";
+  return env.COINGECKO_API_KEY ? "pro" : "public";
+}
+
+function makeInvoiceId(): string {
+  const bytes = new Uint8Array(5);
+  crypto.getRandomValues(bytes);
+  return (
+    "inv_" +
+    Array.from(bytes)
+      .map((b) => b.toString(16).padStart(2, "0"))
+      .join("")
+  );
+}
+
+const CreateInvoiceBodySchema = z.object({
+  fiatAmount: z.number().positive(),
+  fiatCurrency: z.string().min(2).max(10),
+  description: z.string().min(1).max(120),
+  sellerAddress: z.string().min(32).max(50),
+  settlementAsset: z.enum(["USDC", "EURC"]).default("USDC"),
+  ttlMinutes: z.number().int().min(1).max(1440).default(30),
+});
+
+export function createTenderApp(deps: TenderDeps = {}) {
+  const nowFn = deps.nowFn || (() => Date.now());
+
+  return async function handleRequest(request: Request, env: Env): Promise<Response> {
+    const url = new URL(request.url);
+    const store = getStore(env, deps);
+
+    if (url.pathname === "/api/health") {
+      return Response.json({
+        ok: true,
+        service: "tender",
+        mode: resolveMode(env),
+      });
+    }
+
+    if (request.method === "GET" && url.pathname === "/") {
+      return new Response(renderSellerPage(), {
+        status: 200,
+        headers: { "Content-Type": "text/html; charset=utf-8" },
+      });
+    }
+
+    if (request.method === "POST" && url.pathname === "/api/invoices") {
+      try {
+        const parsed = CreateInvoiceBodySchema.safeParse(await request.json());
+        if (!parsed.success) {
+          return Response.json(
+            { error: "Enter a positive amount, description, and valid Solana address." },
+            { status: 400 }
+          );
+        }
+        const data = parsed.data;
+        if (!isValidSolanaAddress(data.sellerAddress)) {
+          return Response.json({ error: "Invalid Solana recipient address." }, { status: 400 });
+        }
+
+        const cgClient = new CoinGeckoPricingClient({
+          mode: resolveMode(env),
+          apiKey: env.COINGECKO_API_KEY,
+          fetchFn: deps.fetchFn,
+        });
+        const quote = await convertFiatToSettlement({
+          client: cgClient,
+          fiatAmount: data.fiatAmount,
+          fiatCurrency: data.fiatCurrency,
+          settlementAsset: data.settlementAsset,
+          nowMs: nowFn(),
+        });
+
+        const nowMs = nowFn();
+        const inv: InvoiceRecord = {
+          id: makeInvoiceId(),
+          createdAt: new Date(nowMs).toISOString(),
+          expiresAt: new Date(nowMs + data.ttlMinutes * 60_000).toISOString(),
+          fiatAmount: quote.fiatAmount,
+          fiatCurrency: quote.fiatCurrency,
+          settlementAsset: quote.settlementAsset,
+          settlementAmount: quote.settlementAmount,
+          usdAmount: quote.usdAmount,
+          description: data.description.trim(),
+          sellerAddress: data.sellerAddress.trim(),
+          status: "pending",
+          paidAt: null,
+          txSignature: null,
+          payerMint: null,
+          payerSymbol: null,
+          payerAmount: null,
+          historicalFiatValue: null,
+          priceSourceUrl: quote.sourceUrl,
+          priceFetchedAt: quote.fetchedAt,
+        };
+        await store.create(inv);
+        return Response.json(
+          { invoice: inv, links: buildInvoiceShareLinks(inv, url.origin) },
+          { status: 201 }
+        );
+      } catch (err) {
+        if (err instanceof PricingError) {
+          return Response.json({ error: err.message, code: err.code }, { status: 400 });
+        }
+        return Response.json({ error: "Unable to create invoice right now." }, { status: 500 });
+      }
+    }
+
+    const qrMatch = url.pathname.match(/^\/api\/invoices\/([A-Za-z0-9_-]+)\/qr\.svg$/);
+    if (request.method === "GET" && qrMatch) {
+      const inv = await store.get(qrMatch[1], nowFn());
+      if (!inv) return new Response("Not found", { status: 404 });
+      const links = buildInvoiceShareLinks(inv, url.origin);
+      return new Response(renderPaymentQrSvg(links.payUrl), {
+        status: 200,
+        headers: { "Content-Type": "image/svg+xml; charset=utf-8" },
+      });
+    }
+
+    const getInvMatch = url.pathname.match(/^\/api\/invoices\/([A-Za-z0-9_-]+)$/);
+    if (request.method === "GET" && getInvMatch) {
+      const inv = await store.get(getInvMatch[1], nowFn());
+      if (!inv) return Response.json({ error: "Invoice not found." }, { status: 404 });
+      return Response.json({ invoice: inv, links: buildInvoiceShareLinks(inv, url.origin) });
+    }
+
+    return new Response("Tender Worker ready", { status: 200 });
+  };
+}
+
+const defaultApp = createTenderApp();
+
+export function handleRequest(request: Request, env: Env): Promise<Response> {
+  return defaultApp(request, env);
 }
 
 export default {
