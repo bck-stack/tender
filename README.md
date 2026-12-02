@@ -32,6 +32,10 @@ Every price display carries the `Data by CoinGecko API` attribution.
 
 ## Screenshots
 
-- [Seller form](docs/screenshots/seller-desktop.png)
-- [Payer checkout](docs/screenshots/payer-desktop.png)
-- [Seller dashboard](docs/screenshots/dashboard-desktop.png)
+- [Seller form (desktop)](docs/screenshots/seller-desktop.png)
+- [Seller form (mobile 375px)](docs/screenshots/seller-mobile.png)
+- [Payer checkout (desktop)](docs/screenshots/payer-desktop.png)
+- [Payer checkout (mobile 375px)](docs/screenshots/payer-mobile.png)
+- [Seller dashboard (desktop)](docs/screenshots/dashboard-desktop.png)
+- [Seller dashboard (mobile 375px)](docs/screenshots/dashboard-mobile.png)
+- [Payment receipt (mobile 375px)](docs/screenshots/receipt-mobile.png)
