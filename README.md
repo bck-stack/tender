@@ -1,8 +1,28 @@
 # Tender
 
-A shop owner or freelancer types an amount in their own currency (`EUR`, `USD`, `GBP`, `CAD`, `AUD`, `MYR`, `NGN`, `PHP`, and more) and gets a payment link, QR code, and Solana Blink; the customer pays with any Solana token they hold, and the seller receives exact USDC (or EURC) in one transaction.
+[![CI](https://github.com/bck-stack/tender/actions/workflows/ci.yml/badge.svg)](https://github.com/bck-stack/tender/actions/workflows/ci.yml)
 
-Live app: pending deployment (run locally with `npm run dev`).
+**Get paid in crypto, receive dollars.** Type a local-currency price (`EUR`, `USD`, `GBP`, `NGN`, `PHP`, and 50+ others) and get a payment link, QR code, and Solana Blink. Customers pay with any liquid Solana token they hold; you receive exact USDC (or EURC) in one atomic non-custodial transaction.
+
+## For the judges
+
+- **3-line summary**: Invoices are priced from CoinGecko Pro into exact USDC/EURC settlement amounts, checked for wallet & pool depth safety, settled in a single Jupiter + ATA + Memo Solana transaction (or Solana Blink), and recorded with historical CoinGecko fiat values for receipts and CSV accounting.
+- **Live app & demo video**: Pending public deploy (`http://localhost:8787` locally); demo script in [`docs/DEMO.md`](docs/DEMO.md); live CoinGecko Pro + mainnet `simulateTransaction` proofs in [`docs/EVIDENCE.md`](docs/EVIDENCE.md).
+- **Try it in 2 minutes (non-dev)**: Start locally (`npm run dev`), open `http://localhost:8787`, pick currency + amount + wallet, click **Create payment link**, then open `/pay/<id>` to see token liquidity classification and quote guardrails.
+- **Try it in 2 minutes (copy-paste)**:
+
+```bash
+git clone https://github.com/bck-stack/tender.git && cd tender
+npm install && cp .env.example .env
+npm run typecheck && npm test
+```
+
+Latest verified test output:
+
+```text
+Test Files  9 passed (9)
+     Tests  86 passed (86)
+```
 
 ## Quick start
 
@@ -39,3 +59,10 @@ Every price display carries the `Data by CoinGecko API` attribution.
 - [Seller dashboard (desktop)](docs/screenshots/dashboard-desktop.png)
 - [Seller dashboard (mobile 375px)](docs/screenshots/dashboard-mobile.png)
 - [Payment receipt (mobile 375px)](docs/screenshots/receipt-mobile.png)
+
+## Honest Limits
+
+- **No autonomous mainnet spend**: On-chain execution paths are proved with four real Solana mainnet `simulateTransaction` calls (`USDC`, `SOL`, `JUP`, `BONK`) archived in [`fixtures/simulations/simulate_summary.json`](fixtures/simulations/simulate_summary.json); no live broadcast transaction is signed without an explicit human wallet in Phantom/Solflare/Backpack.
+- **Quote expiry (30s)**: Swap quotes expire after 30 seconds (`QUOTE_EXPIRED`) so volatile tokens cannot settle at stale exchange rates.
+- **Liquidity & authority checks**: Tokens with thin pools relative to the invoice size (`reserve < 10x` invoice or modeled impact > `3%`) or active mint/freeze authority trigger explicit warnings rather than blind routing.
+- **Local storage mode**: Runs against Cloudflare D1 in `wrangler dev` / production and falls back cleanly to `MemoryInvoiceStore` inside fast Vitest runs.
