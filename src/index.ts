@@ -8,7 +8,7 @@ import {
   type InvoiceRecord,
   type InvoiceStore,
 } from "./invoices/store.js";
-import { convertFiatToSettlement } from "./pricing/converter.js";
+import { assessPayerToken, convertFiatToSettlement, SETTLEMENT_MINTS } from "./pricing/converter.js";
 import {
   buildPaymentQuote,
   buildSettlementTransaction,
@@ -16,6 +16,7 @@ import {
   SettlementError,
   type PaymentQuote,
 } from "./solana/settlement.js";
+import { renderPayerPage } from "./web/payer.js";
 import { renderSellerPage } from "./web/seller.js";
 
 export interface Env {
@@ -89,6 +90,73 @@ export function createTenderApp(deps: TenderDeps = {}) {
         status: 200,
         headers: { "Content-Type": "text/html; charset=utf-8" },
       });
+    }
+
+    const payPageMatch = url.pathname.match(/^\/pay\/([A-Za-z0-9_-]+)$/);
+    if (request.method === "GET" && payPageMatch) {
+      const inv = await store.get(payPageMatch[1], nowFn());
+      if (!inv) return new Response("Payment link not found.", { status: 404 });
+      return new Response(renderPayerPage(inv), {
+        status: 200,
+        headers: { "Content-Type": "text/html; charset=utf-8" },
+      });
+    }
+
+    const tokensMatch = url.pathname.match(/^\/api\/invoices\/([A-Za-z0-9_-]+)\/tokens$/);
+    if (request.method === "POST" && tokensMatch) {
+      const inv = await store.get(tokensMatch[1], nowFn());
+      if (!inv) return Response.json({ error: "Invoice not found." }, { status: 404 });
+      const body = (await request.json()) as {
+        walletAddress?: string | null;
+        balances?: Array<{ mint: string; balanceUi: number }> | null;
+      };
+      const balances = body.balances && body.balances.length > 0
+        ? body.balances
+        : [
+            { mint: SETTLEMENT_MINTS.USDC.mint, balanceUi: 0 },
+            { mint: "So11111111111111111111111111111111111111112", balanceUi: 0 },
+            { mint: "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN", balanceUi: 0 },
+          ];
+      const cgClient = new CoinGeckoPricingClient({
+        mode: resolveMode(env),
+        apiKey: env.COINGECKO_API_KEY,
+        fetchFn: deps.fetchFn,
+      });
+      const settlementMint = SETTLEMENT_MINTS[inv.settlementAsset].mint;
+      const assessed = [];
+      for (const b of balances) {
+        try {
+          const item = await assessPayerToken({
+            client: cgClient,
+            mint: b.mint,
+            settlementUsdAmount: inv.usdAmount,
+            settlementMint,
+            fiatLabel: `${inv.fiatAmount} ${inv.fiatCurrency}`,
+            maxImpactPct: Number(env.PRICE_GUARD_MAX_GAP_PCT || "3.0"),
+          });
+          const hasEnough = b.balanceUi >= item.requiredTokenAmount;
+          const eligibility =
+            item.status !== "can_pay"
+              ? item.status
+              : body.balances
+                ? hasEnough
+                  ? "can_pay"
+                  : "not_enough"
+                : "can_pay";
+          assessed.push({
+            ...item,
+            balanceUi: b.balanceUi,
+            eligibility,
+            statusMessage:
+              eligibility === "not_enough"
+                ? `Need ${item.requiredTokenAmount} ${item.symbol} (have ${b.balanceUi}).`
+                : item.statusMessage,
+          });
+        } catch {
+          continue;
+        }
+      }
+      return Response.json({ tokens: assessed });
     }
 
     if (request.method === "POST" && url.pathname === "/api/invoices") {
