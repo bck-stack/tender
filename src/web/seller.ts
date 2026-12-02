@@ -238,13 +238,14 @@ export function renderSellerPage(): string {
             '<p class="hint">Data by CoinGecko API (' + esc(inv.priceFetchedAt) + ')</p>' +
             '<div style="margin:14px 0;"><img src="' + esc(links.qrSvgUrl) + '" alt="Payment QR code" width="220" height="220" style="border:1px solid var(--border);" /></div>' +
             '<p><strong>Payment link:</strong> <a href="' + esc(links.payUrl) + '">' + esc(links.payUrl) + '</a></p>' +
-            '<p><strong>Solana Blink URL:</strong> <a href="' + esc(links.blinkUrl) + '" target="_blank" rel="noreferrer">Open on dial.to</a></p>' +
+            '<div class="notice ok" style="margin:10px 0;"><strong>Pay from the timeline (Solana Blink):</strong> Paste <a href="' + esc(links.blinkUrl) + '" target="_blank" rel="noreferrer">this Blink link</a> on X or open in a Blink-enabled wallet (<span class="mono">' + esc(links.actionUrl) + '</span>).</div>' +
             '<p id="seller-paid-pill" class="notice warn" style="margin:10px 0;">Waiting for payment...</p>' +
             '<div class="actions">' +
               '<button type="button" id="copy-link-btn">Copy link</button>' +
               '<a class="badge badge-paid" style="padding:10px 14px;text-decoration:none;" href="' + esc(waUrl) + '" target="_blank" rel="noreferrer">Share to WhatsApp</a>' +
               '<a class="badge badge-paid" style="padding:10px 14px;text-decoration:none;" href="' + esc(tgUrl) + '" target="_blank" rel="noreferrer">Telegram</a>' +
-              '<a class="badge badge-paid" style="padding:10px 14px;text-decoration:none;" href="' + esc(xUrl) + '" target="_blank" rel="noreferrer">X</a>' +
+              '<a class="badge badge-paid" style="padding:10px 14px;text-decoration:none;" href="' + esc(xUrl) + '" target="_blank" rel="noreferrer">X (Blink)</a>' +
+              '<a class="badge badge-pending" style="padding:10px 14px;text-decoration:none;" href="/tag/' + encodeURIComponent(inv.id) + '" target="_blank" rel="noreferrer">Printable A6 price tag</a>' +
               '<a href="/dashboard?seller=' + encodeURIComponent(inv.sellerAddress) + '">View in seller dashboard</a>' +
             '</div>' +
           '</div>';

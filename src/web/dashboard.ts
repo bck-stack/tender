@@ -56,13 +56,35 @@ export function invoicesToCsv(invoices: InvoiceRecord[]): string {
   return [header, ...rows].join("\n");
 }
 
+export function filterInvoicesByMonth(invoices: InvoiceRecord[], month: string): InvoiceRecord[] {
+  const m = month.trim();
+  if (!/^\d{4}-\d{2}$/.test(m)) return invoices;
+  return invoices.filter((inv) => {
+    const stamp = inv.paidAt || inv.createdAt || "";
+    return stamp.startsWith(m);
+  });
+}
+
 export function renderDashboardPage(
   invoices: InvoiceRecord[],
-  sellerFilter: string
+  sellerFilter: string,
+  monthFilter = "",
+  defaultMonth = ""
 ): string {
-  const exportHref = sellerFilter
-    ? `/api/dashboard/export.csv?seller=${encodeURIComponent(sellerFilter)}`
+  const activeMonth = /^\d{4}-\d{2}$/.test(monthFilter.trim())
+    ? monthFilter.trim()
+    : defaultMonth || new Date().toISOString().slice(0, 7);
+  const baseParams = new URLSearchParams();
+  if (sellerFilter) baseParams.set("seller", sellerFilter);
+  if (monthFilter.trim()) baseParams.set("month", monthFilter.trim());
+  const exportHref = baseParams.toString()
+    ? `/api/dashboard/export.csv?${baseParams.toString()}`
     : "/api/dashboard/export.csv";
+
+  const monthParams = new URLSearchParams();
+  if (sellerFilter) monthParams.set("seller", sellerFilter);
+  monthParams.set("month", activeMonth);
+  const downloadMonthHref = `/api/dashboard/export.csv?${monthParams.toString()}`;
 
   const rowsHtml = invoices
     .map((inv) => {
@@ -106,8 +128,9 @@ export function renderDashboardPage(
         <h1>Seller dashboard</h1>
         <p class="sub">${sellerFilter ? `Filtering seller: ${esc(sellerFilter)}` : "All recent payment requests"}</p>
       </div>
-      <nav style="display:flex;gap:14px;align-items:center;">
+      <nav style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
         <a href="/">New payment link</a>
+        <a class="badge badge-paid" style="padding:7px 12px;text-decoration:none;" href="${esc(downloadMonthHref)}">Download this month (${esc(activeMonth)})</a>
         <a class="mono" href="${esc(exportHref)}">Export CSV</a>
       </nav>
     </header>
@@ -116,7 +139,9 @@ export function renderDashboardPage(
       <section class="card">
         <form method="get" action="/dashboard" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px;">
           <label for="seller-filter" style="position:absolute;left:-9999px;">Filter by seller Solana address</label>
-          <input id="seller-filter" name="seller" type="text" value="${esc(sellerFilter)}" placeholder="Filter by seller Solana address" style="flex:1;min-width:220px;" />
+          <input id="seller-filter" name="seller" type="text" value="${esc(sellerFilter)}" placeholder="Filter by seller Solana address" style="flex:1;min-width:200px;" />
+          <label for="month-filter" style="position:absolute;left:-9999px;">Filter by month (YYYY-MM)</label>
+          <input id="month-filter" name="month" type="month" value="${esc(monthFilter)}" style="width:170px;" />
           <button type="submit">Filter</button>
         </form>
 

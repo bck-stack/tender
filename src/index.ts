@@ -24,9 +24,10 @@ import {
   SettlementError,
   type PaymentQuote,
 } from "./solana/settlement.js";
-import { invoicesToCsv, renderDashboardPage, renderReceiptPage } from "./web/dashboard.js";
+import { filterInvoicesByMonth, invoicesToCsv, renderDashboardPage, renderReceiptPage } from "./web/dashboard.js";
 import { renderPayerPage } from "./web/payer.js";
 import { renderSellerPage } from "./web/seller.js";
+import { renderPrintableTagPage } from "./web/tag.js";
 
 export interface Env {
   TENDER_DB?: D1Database;
@@ -214,8 +215,13 @@ export function createTenderApp(deps: TenderDeps = {}) {
 
     if (request.method === "GET" && url.pathname === "/dashboard") {
       const seller = (url.searchParams.get("seller") || "").trim();
-      const invoices = await store.listBySeller(seller || undefined, nowFn());
-      return new Response(renderDashboardPage(invoices, seller), {
+      const month = (url.searchParams.get("month") || "").trim();
+      const currentMonth = new Date(nowFn()).toISOString().slice(0, 7);
+      const invoices = filterInvoicesByMonth(
+        await store.listBySeller(seller || undefined, nowFn()),
+        month
+      );
+      return new Response(renderDashboardPage(invoices, seller, month, currentMonth), {
         status: 200,
         headers: { "Content-Type": "text/html; charset=utf-8" },
       });
@@ -223,19 +229,41 @@ export function createTenderApp(deps: TenderDeps = {}) {
 
     if (request.method === "GET" && url.pathname === "/api/dashboard") {
       const seller = (url.searchParams.get("seller") || "").trim();
-      const invoices = await store.listBySeller(seller || undefined, nowFn());
+      const month = (url.searchParams.get("month") || "").trim();
+      const invoices = filterInvoicesByMonth(
+        await store.listBySeller(seller || undefined, nowFn()),
+        month
+      );
       return Response.json({ invoices });
     }
 
     if (request.method === "GET" && url.pathname === "/api/dashboard/export.csv") {
       const seller = (url.searchParams.get("seller") || "").trim();
-      const invoices = await store.listBySeller(seller || undefined, nowFn());
+      const month = (url.searchParams.get("month") || "").trim();
+      const invoices = filterInvoicesByMonth(
+        await store.listBySeller(seller || undefined, nowFn()),
+        month
+      );
+      const csvName = /^\d{4}-\d{2}$/.test(month)
+        ? `tender-payments-${month}.csv`
+        : "tender-payments.csv";
       return new Response(invoicesToCsv(invoices), {
         status: 200,
         headers: {
           "Content-Type": "text/csv; charset=utf-8",
-          "Content-Disposition": 'attachment; filename="tender-payments.csv"',
+          "Content-Disposition": `attachment; filename="${csvName}"`,
         },
+      });
+    }
+
+    const tagMatch = url.pathname.match(/^\/tag\/([A-Za-z0-9_-]+)$/);
+    if (request.method === "GET" && tagMatch) {
+      const inv = await store.get(tagMatch[1], nowFn());
+      if (!inv) return new Response("Price tag not found.", { status: 404 });
+      const links = buildInvoiceShareLinks(inv, url.origin);
+      return new Response(renderPrintableTagPage(inv, links), {
+        status: 200,
+        headers: { "Content-Type": "text/html; charset=utf-8" },
       });
     }
 
