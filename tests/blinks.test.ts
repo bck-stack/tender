@@ -85,5 +85,27 @@ describe("Blinks / Solana Actions", () => {
     expect(txPayload.type).toBe("transaction");
     expect(txPayload.transaction.length).toBeGreaterThan(20);
     expect(txPayload.message).toContain("Data by CoinGecko API");
+
+    // Spec check: OPTIONS preflight & 400 error responses preserve CORS + Action headers
+    const optRes = await app(
+      new Request(`http://localhost/api/actions/pay/${invoice.id}`, { method: "OPTIONS" }),
+      {}
+    );
+    expect(optRes.status).toBe(204);
+    expect(optRes.headers.get("Access-Control-Allow-Methods")).toContain("POST");
+    expect(optRes.headers.get("X-Action-Version")).toBe("2.2");
+
+    const badPostRes = await app(
+      new Request(`http://localhost/api/actions/pay/${invoice.id}`, {
+        method: "POST",
+        body: JSON.stringify({ account: "not-a-wallet" }),
+      }),
+      {}
+    );
+    expect(badPostRes.status).toBe(400);
+    expect(badPostRes.headers.get("Access-Control-Allow-Origin")).toBe("*");
+
+    const actionsJson = (await actionsJsonRes.json()) as { rules: Array<{ pathPattern: string }> };
+    expect(actionsJson.rules.map((r) => r.pathPattern)).toContain("/pay/*");
   });
 });
