@@ -20,8 +20,8 @@ npm run typecheck && npm test
 Latest verified test output:
 
 ```text
-Test Files  9 passed (9)
-     Tests  86 passed (86)
+Test Files  10 passed (10)
+     Tests  89 passed (89)
 ```
 
 ## Quick start
@@ -48,7 +48,13 @@ Every price display carries the `Data by CoinGecko API` attribution.
 
 1. **Exact-output single-transaction settlement (`src/solana/settlement.ts`)**: builds a Jupiter `ExactOut` swap (falling back to `ExactIn` with a shown 1.5% buffer when ExactOut is unsupported on a route), creates the seller's USDC/EURC ATA idempotently if needed, transfers to the seller, and attaches a `MemoSq4gq...` instruction (`tender:<invoiceId>`). Direct USDC/EURC payments skip the swap.
 2. **CoinGecko price guard**: blocks any swap quote whose implied rate deviates by more than 3% from CoinGecko's onchain reference price; quotes expire after 30 seconds.
-3. **Solana Actions & Blinks (`src/solana/actions.ts`)**: exposes `/actions.json` and `/api/actions/pay/<id>` (`GET` metadata + `POST` transaction) so any payment link works natively as a Solana Blink.
+3. **Solana Actions & Blinks (`src/solana/actions.ts`)**: exposes `/actions.json` and `/api/actions/pay/<id>` (`GET` metadata + `POST` transaction) so any payment link unfurls natively in an X timeline or Blink-enabled wallet (**Pay from the timeline**).
+4. **Tax-ready CSV & Printable A6 Price Tags (`src/web/dashboard.ts`, `src/web/tag.ts`)**: filter by month (`?month=YYYY-MM`) with one-click **Download this month** export recording CoinGecko payment-time fiat value + Solana tx signature, and print countertop QR price tags at `/tag/<id>` (`@page { size: A6 portrait; }`) that re-quote live on scan.
+
+## First Real Customer Payment
+
+- Status: pending — the first real payment between two people will be made after the public deployment.
+- Once live, paste the deployed X Blink post URL and Solana Explorer receipt link (`/receipt/<id>`) here.
 
 ## Screenshots
 
