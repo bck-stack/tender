@@ -10,6 +10,12 @@ import {
 } from "./invoices/store.js";
 import { assessPayerToken, convertFiatToSettlement, SETTLEMENT_MINTS } from "./pricing/converter.js";
 import {
+  ACTIONS_CORS_HEADERS,
+  buildActionGetMetadata,
+  renderActionIconSvg,
+  renderActionsJson,
+} from "./solana/actions.js";
+import {
   buildPaymentQuote,
   buildSettlementTransaction,
   confirmPaymentOnRpc,
@@ -76,6 +82,100 @@ export function createTenderApp(deps: TenderDeps = {}) {
   return async function handleRequest(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
     const store = getStore(env, deps);
+
+    if (url.pathname === "/actions.json") {
+      return Response.json(renderActionsJson(), { headers: ACTIONS_CORS_HEADERS });
+    }
+
+    if (url.pathname === "/api/actions/icon.svg") {
+      return new Response(renderActionIconSvg(), {
+        status: 200,
+        headers: { "Content-Type": "image/svg+xml; charset=utf-8", ...ACTIONS_CORS_HEADERS },
+      });
+    }
+
+    const actionMatch = url.pathname.match(/^\/api\/actions\/pay\/([A-Za-z0-9_-]+)$/);
+    if (actionMatch) {
+      if (request.method === "OPTIONS") {
+        return new Response(null, { status: 204, headers: ACTIONS_CORS_HEADERS });
+      }
+      const inv = await store.get(actionMatch[1], nowFn());
+      if (!inv) {
+        return Response.json({ error: "Invoice not found." }, { status: 404, headers: ACTIONS_CORS_HEADERS });
+      }
+      if (request.method === "GET") {
+        return Response.json(buildActionGetMetadata(inv, url.origin), {
+          headers: ACTIONS_CORS_HEADERS,
+        });
+      }
+      if (request.method === "POST") {
+        try {
+          const body = (await request.json()) as { account?: string; recentBlockhash?: string };
+          const account = String(body?.account || "").trim();
+          if (!isValidSolanaAddress(account)) {
+            return Response.json(
+              { message: "Invalid Solana payer account." },
+              { status: 400, headers: ACTIONS_CORS_HEADERS }
+            );
+          }
+          const payerMint =
+            url.searchParams.get("mint") || SETTLEMENT_MINTS[inv.settlementAsset].mint;
+          if (!isValidSolanaAddress(payerMint)) {
+            return Response.json(
+              { message: "Invalid token mint parameter." },
+              { status: 400, headers: ACTIONS_CORS_HEADERS }
+            );
+          }
+          const cgClient = new CoinGeckoPricingClient({
+            mode: resolveMode(env),
+            apiKey: env.COINGECKO_API_KEY,
+            fetchFn: deps.fetchFn,
+          });
+          const quote = await buildPaymentQuote({
+            invoice: inv,
+            payerMint,
+            cgClient,
+            jupiterBaseUrl: env.JUPITER_API_BASE,
+            maxGapPct: Number(env.PRICE_GUARD_MAX_GAP_PCT || "3.0"),
+            fetchFn: deps.fetchFn,
+            nowMs: nowFn(),
+          });
+          let blockhash = body.recentBlockhash;
+          if (!blockhash) {
+            const rpcUrl = env.SOLANA_RPC_URL || "https://api.mainnet-beta.solana.com";
+            const rpcRes = await (deps.fetchFn || ((i, init) => fetch(i, init)))(rpcUrl, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "getLatestBlockhash", params: [{ commitment: "confirmed" }] }),
+            });
+            const rpcJson = (await rpcRes.json()) as { result?: { value?: { blockhash?: string } } };
+            blockhash = rpcJson.result?.value?.blockhash || "11111111111111111111111111111111";
+          }
+          const built = await buildSettlementTransaction({
+            invoice: inv,
+            quote,
+            payerAddress: account,
+            recentBlockhash: blockhash,
+            jupiterBaseUrl: env.JUPITER_API_BASE,
+            fetchFn: deps.fetchFn,
+            nowMs: nowFn(),
+          });
+          return Response.json(
+            {
+              type: "transaction",
+              transaction: built.transactionBase64,
+              message: `Pay ${quote.inAmountUi} ${quote.payerSymbol} for ${inv.fiatAmount} ${inv.fiatCurrency} (${inv.description}). Data by CoinGecko API.`,
+            },
+            { headers: ACTIONS_CORS_HEADERS }
+          );
+        } catch (err) {
+          return Response.json(
+            { message: err instanceof Error ? err.message : "Unable to build Blink transaction." },
+            { status: 400, headers: ACTIONS_CORS_HEADERS }
+          );
+        }
+      }
+    }
 
     if (url.pathname === "/api/health") {
       return Response.json({
