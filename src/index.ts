@@ -22,6 +22,7 @@ import {
   SettlementError,
   type PaymentQuote,
 } from "./solana/settlement.js";
+import { invoicesToCsv, renderDashboardPage, renderReceiptPage } from "./web/dashboard.js";
 import { renderPayerPage } from "./web/payer.js";
 import { renderSellerPage } from "./web/seller.js";
 
@@ -187,6 +188,43 @@ export function createTenderApp(deps: TenderDeps = {}) {
 
     if (request.method === "GET" && url.pathname === "/") {
       return new Response(renderSellerPage(), {
+        status: 200,
+        headers: { "Content-Type": "text/html; charset=utf-8" },
+      });
+    }
+
+    if (request.method === "GET" && url.pathname === "/dashboard") {
+      const seller = (url.searchParams.get("seller") || "").trim();
+      const invoices = await store.listBySeller(seller || undefined, nowFn());
+      return new Response(renderDashboardPage(invoices, seller), {
+        status: 200,
+        headers: { "Content-Type": "text/html; charset=utf-8" },
+      });
+    }
+
+    if (request.method === "GET" && url.pathname === "/api/dashboard") {
+      const seller = (url.searchParams.get("seller") || "").trim();
+      const invoices = await store.listBySeller(seller || undefined, nowFn());
+      return Response.json({ invoices });
+    }
+
+    if (request.method === "GET" && url.pathname === "/api/dashboard/export.csv") {
+      const seller = (url.searchParams.get("seller") || "").trim();
+      const invoices = await store.listBySeller(seller || undefined, nowFn());
+      return new Response(invoicesToCsv(invoices), {
+        status: 200,
+        headers: {
+          "Content-Type": "text/csv; charset=utf-8",
+          "Content-Disposition": 'attachment; filename="tender-payments.csv"',
+        },
+      });
+    }
+
+    const receiptMatch = url.pathname.match(/^\/receipt\/([A-Za-z0-9_-]+)$/);
+    if (request.method === "GET" && receiptMatch) {
+      const inv = await store.get(receiptMatch[1], nowFn());
+      if (!inv) return new Response("Receipt not found.", { status: 404 });
+      return new Response(renderReceiptPage(inv), {
         status: 200,
         headers: { "Content-Type": "text/html; charset=utf-8" },
       });
@@ -432,14 +470,35 @@ export function createTenderApp(deps: TenderDeps = {}) {
           return Response.json({ error: "Transaction not yet confirmed on Solana RPC.", confirmed: false }, { status: 202 });
         }
       }
+      const paidDate = new Date(nowFn());
+      const ddMmYyyy = `${String(paidDate.getUTCDate()).padStart(2, "0")}-${String(paidDate.getUTCMonth() + 1).padStart(2, "0")}-${paidDate.getUTCFullYear()}`;
+      let historicalFiatValue = inv.fiatAmount;
+      try {
+        const cgClient = new CoinGeckoPricingClient({
+          mode: resolveMode(env),
+          apiKey: env.COINGECKO_API_KEY,
+          fetchFn: deps.fetchFn,
+        });
+        const hist = await cgClient.getCoinHistory(
+          SETTLEMENT_MINTS[inv.settlementAsset].coinId,
+          ddMmYyyy
+        );
+        const histRate = hist.value.market_data?.current_price?.[inv.fiatCurrency.toLowerCase()];
+        if (histRate && Number.isFinite(histRate)) {
+          historicalFiatValue = Number((inv.settlementAmount * histRate).toFixed(2));
+        }
+      } catch {
+        // Fallback to invoice fiat amount if historical lookup unavailable
+      }
+
       const updated = await store.markPaid({
         id: inv.id,
-        paidAt: new Date(nowFn()).toISOString(),
+        paidAt: paidDate.toISOString(),
         txSignature: body.txSignature,
         payerMint: body.payerMint || "",
         payerSymbol: body.payerSymbol || inv.settlementAsset,
         payerAmount: body.payerAmount ?? inv.settlementAmount,
-        historicalFiatValue: inv.fiatAmount,
+        historicalFiatValue,
       });
       return Response.json({ invoice: updated, confirmed: true });
     }

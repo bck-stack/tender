@@ -1,0 +1,200 @@
+import type { InvoiceRecord } from "../invoices/store.js";
+import { TENDER_SHARED_CSS } from "./seller.js";
+
+function esc(raw: string): string {
+  return raw
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function csvCell(val: string | number | null | undefined): string {
+  const s = val == null ? "" : String(val);
+  if (/[",\r\n]/.test(s)) {
+    return `"${s.replace(/"/g, '""')}"`;
+  }
+  return s;
+}
+
+export function invoicesToCsv(invoices: InvoiceRecord[]): string {
+  const header = [
+    "id",
+    "created_at",
+    "status",
+    "description",
+    "fiat_amount",
+    "fiat_currency",
+    "settlement_asset",
+    "settlement_amount",
+    "historical_fiat_value",
+    "paid_at",
+    "tx_signature",
+    "payer_symbol",
+    "payer_amount",
+  ].join(",");
+
+  const rows = invoices.map((inv) =>
+    [
+      csvCell(inv.id),
+      csvCell(inv.createdAt),
+      csvCell(inv.status),
+      csvCell(inv.description),
+      csvCell(inv.fiatAmount),
+      csvCell(inv.fiatCurrency),
+      csvCell(inv.settlementAsset),
+      csvCell(inv.settlementAmount),
+      csvCell(inv.historicalFiatValue),
+      csvCell(inv.paidAt),
+      csvCell(inv.txSignature),
+      csvCell(inv.payerSymbol),
+      csvCell(inv.payerAmount),
+    ].join(",")
+  );
+  return [header, ...rows].join("\n");
+}
+
+export function renderDashboardPage(
+  invoices: InvoiceRecord[],
+  sellerFilter: string
+): string {
+  const exportHref = sellerFilter
+    ? `/api/dashboard/export.csv?seller=${encodeURIComponent(sellerFilter)}`
+    : "/api/dashboard/export.csv";
+
+  const rowsHtml = invoices
+    .map((inv) => {
+      const hist =
+        inv.historicalFiatValue != null
+          ? `${inv.historicalFiatValue.toFixed(2)} ${inv.fiatCurrency}`
+          : "—";
+      const txCell = inv.txSignature
+        ? `<a class="mono" href="https://explorer.solana.com/tx/${esc(inv.txSignature)}" target="_blank" rel="noreferrer">${esc(inv.txSignature.slice(0, 10))}...</a>`
+        : "—";
+      return `<tr>
+        <td><a class="mono" href="/receipt/${esc(inv.id)}">${esc(inv.id)}</a></td>
+        <td>${esc(inv.description)}</td>
+        <td><span class="badge badge-${esc(inv.status)}">${esc(inv.status.toUpperCase())}</span></td>
+        <td class="mono">${esc(String(inv.fiatAmount))} ${esc(inv.fiatCurrency)}</td>
+        <td class="mono">${esc(String(inv.settlementAmount))} ${esc(inv.settlementAsset)}</td>
+        <td class="mono">${esc(hist)}</td>
+        <td>${txCell}</td>
+      </tr>`;
+    })
+    .join("");
+
+  return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Seller Dashboard — Tender</title>
+  <style>
+    ${TENDER_SHARED_CSS}
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); }
+    th { font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.03em; color: var(--muted); }
+    .table-wrap { overflow-x: auto; }
+  </style>
+</head>
+<body>
+  <div class="wrap" style="max-width:960px;">
+    <header>
+      <div>
+        <h1>Seller dashboard</h1>
+        <p class="sub">${sellerFilter ? `Filtering seller: ${esc(sellerFilter)}` : "All recent payment requests"}</p>
+      </div>
+      <nav style="display:flex;gap:14px;align-items:center;">
+        <a href="/">New payment link</a>
+        <a class="mono" href="${esc(exportHref)}">Export CSV</a>
+      </nav>
+    </header>
+
+    <main>
+      <section class="card">
+        <form method="get" action="/dashboard" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px;">
+          <label for="seller-filter" style="position:absolute;left:-9999px;">Filter by seller Solana address</label>
+          <input id="seller-filter" name="seller" type="text" value="${esc(sellerFilter)}" placeholder="Filter by seller Solana address" style="flex:1;min-width:220px;" />
+          <button type="submit">Filter</button>
+        </form>
+
+        ${
+          invoices.length === 0
+            ? `<div class="notice">No invoices found yet. <a href="/">Create your first payment link</a>.</div>`
+            : `<div class="table-wrap"><table>
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Description</th>
+                    <th>Status</th>
+                    <th>Requested</th>
+                    <th>Settlement</th>
+                    <th>Value at payment</th>
+                    <th>Solana Tx</th>
+                  </tr>
+                </thead>
+                <tbody>${rowsHtml}</tbody>
+              </table></div>`
+        }
+      </section>
+    </main>
+
+    <footer>
+      <span>Historical fiat valuations powered by CoinGecko API.</span>
+      <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">Data by CoinGecko API</a>
+    </footer>
+  </div>
+</body>
+</html>`;
+}
+
+export function renderReceiptPage(inv: InvoiceRecord): string {
+  return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Receipt ${esc(inv.id)} — Tender</title>
+  <style>${TENDER_SHARED_CSS}</style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>Payment receipt</h1>
+        <p class="sub mono">${esc(inv.id)}</p>
+      </div>
+      <nav style="display:flex;gap:14px;">
+        <a href="/dashboard">Dashboard</a>
+        <a href="/">Create link</a>
+      </nav>
+    </header>
+
+    <main>
+      <section class="card">
+        <p><span class="badge badge-${esc(inv.status)}">${esc(inv.status.toUpperCase())}</span></p>
+        <h2 style="margin:8px 0;">${esc(inv.description)}</h2>
+        <p class="mono">Requested: <strong>${esc(String(inv.fiatAmount))} ${esc(inv.fiatCurrency)}</strong></p>
+        <p class="mono">Settlement: <strong>${esc(String(inv.settlementAmount))} ${esc(inv.settlementAsset)}</strong></p>
+        <p class="mono">Seller: ${esc(inv.sellerAddress)}</p>
+        ${
+          inv.status === "paid"
+            ? `<hr style="border:0;border-top:1px solid var(--border);margin:14px 0;" />
+               <p class="mono">Paid at: ${esc(inv.paidAt || "")}</p>
+               <p class="mono">Paid with: ${esc(String(inv.payerAmount ?? ""))} ${esc(inv.payerSymbol || inv.settlementAsset)}</p>
+               <p class="mono">Historical value at payment time: ${esc(inv.historicalFiatValue != null ? inv.historicalFiatValue.toFixed(2) : String(inv.fiatAmount))} ${esc(inv.fiatCurrency)}</p>
+               <p class="mono">Solana signature: <a href="https://explorer.solana.com/tx/${esc(inv.txSignature || "")}" target="_blank" rel="noreferrer">${esc(inv.txSignature || "")}</a></p>`
+            : `<p><a href="/pay/${esc(inv.id)}">Open payment link</a></p>`
+        }
+      </section>
+    </main>
+
+    <footer>
+      <span>Data by CoinGecko API</span>
+      <span class="mono">${esc(inv.createdAt)}</span>
+    </footer>
+  </div>
+</body>
+</html>`;
+}
