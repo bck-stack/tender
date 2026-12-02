@@ -204,10 +204,14 @@ export function renderSellerPage(): string {
         statusArea.innerHTML = "";
         const inv = data.invoice;
         const links = data.links;
+        const symMap = { EUR: "€", USD: "$", GBP: "£", CAD: "CA$", AUD: "A$", MYR: "RM", NGN: "₦", PHP: "₱", JPY: "¥" };
+        const fiatSym = symMap[inv.fiatCurrency] || (inv.fiatCurrency + " ");
+        const fiatStr = fiatSym + Number(inv.fiatAmount).toFixed(2);
+        const settleStr = Number(inv.settlementAmount).toFixed(2) + " " + inv.settlementAsset;
         outputArea.innerHTML =
           '<div class="card">' +
             '<h2 style="margin-top:0;">Ready to share</h2>' +
-            '<p class="mono"><strong>' + esc(inv.fiatAmount) + ' ' + esc(inv.fiatCurrency) + '</strong> = <strong>' + esc(inv.settlementAmount) + ' ' + esc(inv.settlementAsset) + '</strong> (' + esc(inv.description) + ')</p>' +
+            '<p class="mono"><strong>' + esc(fiatStr) + '</strong> = <strong>' + esc(settleStr) + '</strong> (' + esc(inv.description) + ')</p>' +
             '<p class="hint">Data by CoinGecko API (' + esc(inv.priceFetchedAt) + ')</p>' +
             '<div style="margin:14px 0;"><img src="' + esc(links.qrSvgUrl) + '" alt="Payment QR code" width="180" height="180" style="border:1px solid var(--border);" /></div>' +
             '<p><strong>Payment link:</strong> <a href="' + esc(links.payUrl) + '">' + esc(links.payUrl) + '</a></p>' +

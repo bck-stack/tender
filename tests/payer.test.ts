@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { Keypair } from "@solana/web3.js";
 import { MemoryInvoiceStore } from "../src/invoices/store.js";
 import { createTenderApp } from "../src/index.js";
 
@@ -35,7 +36,7 @@ describe("Payer UI", () => {
           fiatAmount: 5000,
           fiatCurrency: "EUR",
           description: "Enterprise design",
-          sellerAddress: JUP,
+          sellerAddress: Keypair.generate().publicKey.toBase58(),
         }),
       }),
       {}

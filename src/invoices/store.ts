@@ -34,6 +34,95 @@ export function isValidSolanaAddress(address: string): boolean {
   }
 }
 
+const SYSTEM_PROGRAM_ADDRESS = "11111111111111111111111111111111";
+
+const KNOWN_NON_WALLET_ADDRESSES = new Set<string>([
+  "11111111111111111111111111111111", // System Program
+  "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA", // SPL Token Program
+  "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb", // SPL Token-2022 Program
+  "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL", // Associated Token Program
+  "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr", // Memo Program
+  "So11111111111111111111111111111111111111112", // Wrapped SOL mint
+  "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", // USDC mint
+  "HzwqbKZw8HxMN6bF2yFZNrht3c2iXXzpKcFu7uBEDKtr", // EURC mint
+  "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN", // JUP mint
+  "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263", // BONK mint
+  "EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm", // WIF mint
+]);
+
+/**
+ * Validates that a seller receiving address is a standard system-owned Solana wallet
+ * (never a token mint, PDA, or executable program).
+ */
+export async function validateSellerWalletAddress(
+  address: string,
+  options: { rpcUrl?: string; fetchFn?: typeof fetch } = {}
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const clean = address.trim();
+  let pk: PublicKey;
+  try {
+    pk = new PublicKey(clean);
+  } catch {
+    return { ok: false, error: "Invalid Solana wallet address." };
+  }
+
+  if (KNOWN_NON_WALLET_ADDRESSES.has(clean)) {
+    return {
+      ok: false,
+      error: "Seller address is a token mint or Solana program, not a wallet. Paste your personal wallet address.",
+    };
+  }
+
+  if (!PublicKey.isOnCurve(pk.toBytes())) {
+    return {
+      ok: false,
+      error: "Seller address is an off-curve PDA or program address, not a standard wallet.",
+    };
+  }
+
+  const rpcUrl = (options.rpcUrl || "").trim();
+  if (rpcUrl) {
+    const fetchFn = options.fetchFn || ((input: RequestInfo | URL, init?: RequestInit) => fetch(input, init));
+    try {
+      const res = await fetchFn(rpcUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 1,
+          method: "getAccountInfo",
+          params: [clean, { encoding: "base64" }],
+        }),
+        signal: AbortSignal.timeout(6_000),
+      });
+      if (res.ok) {
+        const json = (await res.json()) as {
+          result?: { value?: { executable?: boolean; owner?: string } | null };
+        };
+        const val = json.result?.value;
+        if (val) {
+          if (val.executable) {
+            return {
+              ok: false,
+              error: "Seller address is an executable Solana program, not a wallet.",
+            };
+          }
+          if (val.owner && val.owner !== SYSTEM_PROGRAM_ADDRESS) {
+            return {
+              ok: false,
+              error: "Seller address is a token mint or program account, not a wallet address. Paste your personal Solana wallet address.",
+            };
+          }
+        }
+      }
+    } catch {
+      // Fall back to offline curve + denylist validation if RPC is unreachable
+    }
+  }
+
+  return { ok: true };
+}
+
 export interface InvoiceStore {
   create(inv: InvoiceRecord): Promise<void>;
   get(id: string, nowMs?: number): Promise<InvoiceRecord | null>;

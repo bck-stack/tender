@@ -1,4 +1,5 @@
 import type { InvoiceRecord } from "../invoices/store.js";
+import { formatFiat, formatSettlement } from "../pricing/format.js";
 import { TENDER_SHARED_CSS } from "./seller.js";
 
 function esc(raw: string): string {
@@ -11,13 +12,15 @@ function esc(raw: string): string {
 }
 
 export function renderPayerPage(inv: InvoiceRecord): string {
+  const fiatDisplay = formatFiat(inv.fiatAmount, inv.fiatCurrency);
+  const settleDisplay = formatSettlement(inv.settlementAmount, inv.settlementAsset);
   const statusBadge = `<span class="badge badge-${esc(inv.status)}">${esc(inv.status.toUpperCase())}</span>`;
   return `<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Pay ${esc(String(inv.fiatAmount))} ${esc(inv.fiatCurrency)} — Tender</title>
+  <title>Pay ${esc(fiatDisplay)} — Tender</title>
   <style>
     ${TENDER_SHARED_CSS}
     .token-item { border: 1px solid var(--border); padding: 12px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
@@ -28,7 +31,7 @@ export function renderPayerPage(inv: InvoiceRecord): string {
   <div class="wrap">
     <header>
       <div>
-        <h1>Pay ${esc(String(inv.fiatAmount))} ${esc(inv.fiatCurrency)}</h1>
+        <h1>Pay ${esc(fiatDisplay)}</h1>
         <p class="sub">${esc(inv.description)} ${statusBadge}</p>
       </div>
       <a href="/">Create a link</a>
@@ -37,7 +40,7 @@ export function renderPayerPage(inv: InvoiceRecord): string {
     <main>
       <section class="card">
         <p class="mono" style="font-size:1.1rem;margin:0 0 6px;">
-          Seller receives: <strong>${esc(String(inv.settlementAmount))} ${esc(inv.settlementAsset)}</strong> (= ${esc(String(inv.fiatAmount))} ${esc(inv.fiatCurrency)})
+          Seller receives: <strong>${esc(settleDisplay)}</strong> (≈ ${esc(fiatDisplay)})
         </p>
         <p class="hint" style="margin:0;">Recipient: <span class="mono">${esc(inv.sellerAddress)}</span></p>
         <p class="hint" style="margin:4px 0 0;">Data by CoinGecko API (${esc(inv.priceFetchedAt)})</p>

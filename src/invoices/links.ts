@@ -1,4 +1,5 @@
 import QRCode from "qrcode-svg";
+import { formatFiat } from "../pricing/format.js";
 import type { InvoiceRecord } from "./store.js";
 
 export interface InvoiceShareLinks {
@@ -14,7 +15,7 @@ export function buildInvoiceShareLinks(inv: InvoiceRecord, origin: string): Invo
   const actionUrl = `${origin}/api/actions/pay/${encodeURIComponent(inv.id)}`;
   const blinkUrl = `https://dial.to/?action=${encodeURIComponent(`solana-action:${actionUrl}`)}`;
   const qrSvgUrl = `${origin}/api/invoices/${encodeURIComponent(inv.id)}/qr.svg`;
-  const shareMessage = `Pay ${inv.fiatAmount} ${inv.fiatCurrency} for "${inv.description}" with any Solana token: ${payUrl}`;
+  const shareMessage = `Pay ${formatFiat(inv.fiatAmount, inv.fiatCurrency)} for "${inv.description}" with any Solana token: ${payUrl}`;
 
   return { payUrl, actionUrl, blinkUrl, qrSvgUrl, shareMessage };
 }

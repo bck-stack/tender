@@ -67,7 +67,7 @@ describe("Blinks / Solana Actions", () => {
       title: string;
       links: { actions: Array<{ label: string; href: string }> };
     };
-    expect(meta.title).toContain("9.22 EUR");
+    expect(meta.title).toContain("Pay €9.22");
     expect(meta.links.actions.length).toBe(4);
 
     const postRes = await app(

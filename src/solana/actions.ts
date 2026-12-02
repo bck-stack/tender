@@ -1,5 +1,6 @@
 import type { InvoiceRecord } from "../invoices/store.js";
 import { SETTLEMENT_MINTS } from "../pricing/converter.js";
+import { formatFiat, formatSettlement } from "../pricing/format.js";
 
 export const SOLANA_MAINNET_CAIP2 = "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp";
 
@@ -35,7 +36,7 @@ export function buildActionGetMetadata(inv: InvoiceRecord, origin: string): Reco
     return {
       type: "action",
       icon: `${origin}/api/actions/icon.svg`,
-      title: `Tender: ${inv.fiatAmount} ${inv.fiatCurrency} (${inv.status.toUpperCase()})`,
+      title: `Tender: ${formatFiat(inv.fiatAmount, inv.fiatCurrency)} (${inv.status.toUpperCase()})`,
       description: `${inv.description} — Data by CoinGecko API.`,
       label: inv.status === "paid" ? "Already Paid" : "Link Expired",
       disabled: true,
@@ -45,9 +46,9 @@ export function buildActionGetMetadata(inv: InvoiceRecord, origin: string): Reco
   return {
     type: "action",
     icon: `${origin}/api/actions/icon.svg`,
-    title: `Pay ${inv.fiatAmount} ${inv.fiatCurrency} — ${inv.description}`,
-    description: `Seller receives ${inv.settlementAmount} ${inv.settlementAsset}. Priced live — Data by CoinGecko API.`,
-    label: `Pay ${inv.settlementAmount} ${inv.settlementAsset}`,
+    title: `Pay ${formatFiat(inv.fiatAmount, inv.fiatCurrency)} — ${inv.description}`,
+    description: `Seller receives ${formatSettlement(inv.settlementAmount, inv.settlementAsset)}. Priced live — Data by CoinGecko API.`,
+    label: `Pay ${formatSettlement(inv.settlementAmount, inv.settlementAsset)}`,
     links: {
       actions: [
         {

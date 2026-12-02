@@ -1,4 +1,5 @@
 import type { InvoiceRecord } from "../invoices/store.js";
+import { formatFiat, formatSettlement, formatTokenAmount } from "../pricing/format.js";
 import { TENDER_SHARED_CSS } from "./seller.js";
 
 function esc(raw: string): string {
@@ -67,7 +68,7 @@ export function renderDashboardPage(
     .map((inv) => {
       const hist =
         inv.historicalFiatValue != null
-          ? `${inv.historicalFiatValue.toFixed(2)} ${inv.fiatCurrency}`
+          ? formatFiat(inv.historicalFiatValue, inv.fiatCurrency)
           : "—";
       const txCell = inv.txSignature
         ? `<a class="mono" href="https://explorer.solana.com/tx/${esc(inv.txSignature)}" target="_blank" rel="noreferrer">${esc(inv.txSignature.slice(0, 10))}...</a>`
@@ -76,8 +77,8 @@ export function renderDashboardPage(
         <td><a class="mono" href="/receipt/${esc(inv.id)}">${esc(inv.id)}</a></td>
         <td>${esc(inv.description)}</td>
         <td><span class="badge badge-${esc(inv.status)}">${esc(inv.status.toUpperCase())}</span></td>
-        <td class="mono">${esc(String(inv.fiatAmount))} ${esc(inv.fiatCurrency)}</td>
-        <td class="mono">${esc(String(inv.settlementAmount))} ${esc(inv.settlementAsset)}</td>
+        <td class="mono">${esc(formatFiat(inv.fiatAmount, inv.fiatCurrency))}</td>
+        <td class="mono">${esc(formatSettlement(inv.settlementAmount, inv.settlementAsset))}</td>
         <td class="mono">${esc(hist)}</td>
         <td>${txCell}</td>
       </tr>`;
@@ -175,15 +176,15 @@ export function renderReceiptPage(inv: InvoiceRecord): string {
       <section class="card">
         <p><span class="badge badge-${esc(inv.status)}">${esc(inv.status.toUpperCase())}</span></p>
         <h2 style="margin:8px 0;">${esc(inv.description)}</h2>
-        <p class="mono">Requested: <strong>${esc(String(inv.fiatAmount))} ${esc(inv.fiatCurrency)}</strong></p>
-        <p class="mono">Settlement: <strong>${esc(String(inv.settlementAmount))} ${esc(inv.settlementAsset)}</strong></p>
+        <p class="mono">Requested: <strong>${esc(formatFiat(inv.fiatAmount, inv.fiatCurrency))}</strong></p>
+        <p class="mono">Settlement: <strong>${esc(formatSettlement(inv.settlementAmount, inv.settlementAsset))}</strong></p>
         <p class="mono">Seller: ${esc(inv.sellerAddress)}</p>
         ${
           inv.status === "paid"
             ? `<hr style="border:0;border-top:1px solid var(--border);margin:14px 0;" />
                <p class="mono">Paid at: ${esc(inv.paidAt || "")}</p>
-               <p class="mono">Paid with: ${esc(String(inv.payerAmount ?? ""))} ${esc(inv.payerSymbol || inv.settlementAsset)}</p>
-               <p class="mono">Historical value at payment time: ${esc(inv.historicalFiatValue != null ? inv.historicalFiatValue.toFixed(2) : String(inv.fiatAmount))} ${esc(inv.fiatCurrency)}</p>
+               <p class="mono">Paid with: ${esc(formatTokenAmount(inv.payerAmount ?? inv.settlementAmount, inv.payerSymbol || inv.settlementAsset))}</p>
+               <p class="mono">Historical value at payment time: ${esc(formatFiat(inv.historicalFiatValue ?? inv.fiatAmount, inv.fiatCurrency))}</p>
                <p class="mono">Solana signature: <a href="https://explorer.solana.com/tx/${esc(inv.txSignature || "")}" target="_blank" rel="noreferrer">${esc(inv.txSignature || "")}</a></p>`
             : `<p><a href="/pay/${esc(inv.id)}">Open payment link</a></p>`
         }

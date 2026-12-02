@@ -5,10 +5,12 @@ import {
   D1InvoiceStore,
   isValidSolanaAddress,
   MemoryInvoiceStore,
+  validateSellerWalletAddress,
   type InvoiceRecord,
   type InvoiceStore,
 } from "./invoices/store.js";
 import { assessPayerToken, convertFiatToSettlement, SETTLEMENT_MINTS } from "./pricing/converter.js";
+import { formatFiat } from "./pricing/format.js";
 import {
   ACTIONS_CORS_HEADERS,
   buildActionGetMetadata,
@@ -165,7 +167,7 @@ export function createTenderApp(deps: TenderDeps = {}) {
             {
               type: "transaction",
               transaction: built.transactionBase64,
-              message: `Pay ${quote.inAmountUi} ${quote.payerSymbol} for ${inv.fiatAmount} ${inv.fiatCurrency} (${inv.description}). Data by CoinGecko API.`,
+              message: `Pay ${quote.inAmountUi} ${quote.payerSymbol} for ${formatFiat(inv.fiatAmount, inv.fiatCurrency)} (${inv.description}). Data by CoinGecko API.`,
             },
             { headers: ACTIONS_CORS_HEADERS }
           );
@@ -307,8 +309,12 @@ export function createTenderApp(deps: TenderDeps = {}) {
           );
         }
         const data = parsed.data;
-        if (!isValidSolanaAddress(data.sellerAddress)) {
-          return Response.json({ error: "Invalid Solana recipient address." }, { status: 400 });
+        const walletCheck = await validateSellerWalletAddress(data.sellerAddress, {
+          rpcUrl: env.SOLANA_RPC_URL,
+          fetchFn: deps.fetchFn,
+        });
+        if (!walletCheck.ok) {
+          return Response.json({ error: walletCheck.error }, { status: 400 });
         }
 
         const cgClient = new CoinGeckoPricingClient({
