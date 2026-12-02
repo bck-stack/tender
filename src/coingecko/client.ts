@@ -1,0 +1,160 @@
+export type CoinGeckoMode = "pro" | "public";
+
+export interface FetchedData<T> {
+  value: T;
+  raw: string;
+  url: string;
+  fetchedAt: string;
+  mode: CoinGeckoMode;
+}
+
+export class PricingError extends Error {
+  constructor(
+    message: string,
+    readonly code: "UNSUPPORTED_CURRENCY" | "STALE_PRICE" | "NO_POOLS" | "API_ERROR"
+  ) {
+    super(message);
+    this.name = "PricingError";
+  }
+}
+
+export class CoinGeckoPricingClient {
+  private readonly mode: CoinGeckoMode;
+  private readonly apiKey: string;
+  private readonly fetchFn: typeof fetch;
+  private readonly maxRetries: number;
+  private readonly sleepFn: (ms: number) => Promise<void>;
+
+  constructor(options: {
+    mode: CoinGeckoMode;
+    apiKey?: string;
+    fetchFn?: typeof fetch;
+    maxRetries?: number;
+    sleepFn?: (ms: number) => Promise<void>;
+  }) {
+    this.mode = options.mode;
+    this.apiKey = (options.apiKey || "").trim();
+    // Arrow wrapper avoids Cloudflare Workers `Illegal invocation` on bare fetch
+    this.fetchFn = options.fetchFn || ((input, init) => fetch(input, init));
+    this.maxRetries = options.maxRetries ?? 2;
+    this.sleepFn = options.sleepFn || ((ms) => new Promise((r) => setTimeout(r, ms)));
+  }
+
+  private resolve(v3Path: string): { url: string; headers: Record<string, string>; mode: CoinGeckoMode } {
+    if (this.mode === "pro" && this.apiKey) {
+      return {
+        url: `https://pro-api.coingecko.com/api/v3${v3Path}`,
+        headers: { "x-cg-pro-api-key": this.apiKey, Accept: "application/json" },
+        mode: "pro",
+      };
+    }
+    if (v3Path.startsWith("/onchain/")) {
+      return {
+        url: `https://api.geckoterminal.com/api/v2${v3Path.replace(/^\/onchain/, "")}`,
+        headers: { Accept: "application/json" },
+        mode: "public",
+      };
+    }
+    return {
+      url: `https://api.coingecko.com/api/v3${v3Path}`,
+      headers: { Accept: "application/json" },
+      mode: "public",
+    };
+  }
+
+  async request<T>(v3Path: string): Promise<FetchedData<T>> {
+    const { url, headers, mode } = this.resolve(v3Path);
+    let lastErr: Error | null = null;
+    for (let attempt = 0; attempt <= this.maxRetries; attempt++) {
+      try {
+        const res = await this.fetchFn(url, {
+          method: "GET",
+          headers,
+          signal: AbortSignal.timeout(12_000),
+        });
+        if (res.status === 429 || res.status >= 500) {
+          if (attempt < this.maxRetries) {
+            await this.sleepFn(200 * Math.pow(2, attempt));
+            continue;
+          }
+          throw new PricingError(`CoinGecko HTTP ${res.status}`, "API_ERROR");
+        }
+        if (!res.ok) {
+          throw new PricingError(`CoinGecko HTTP ${res.status}`, "API_ERROR");
+        }
+        const raw = await res.text();
+        return {
+          value: JSON.parse(raw) as T,
+          raw,
+          url,
+          fetchedAt: new Date().toISOString(),
+          mode,
+        };
+      } catch (err) {
+        if (err instanceof PricingError && !err.message.includes("429") && !err.message.includes("5")) {
+          throw err;
+        }
+        lastErr = err instanceof Error ? err : new Error(String(err));
+        if (attempt < this.maxRetries) {
+          await this.sleepFn(200 * Math.pow(2, attempt));
+          continue;
+        }
+      }
+    }
+    throw lastErr || new PricingError("CoinGecko request failed", "API_ERROR");
+  }
+
+  getSupportedVsCurrencies(): Promise<FetchedData<string[]>> {
+    return this.request<string[]>("/simple/supported_vs_currencies");
+  }
+
+  getSimplePrice(coinIds: string[], vsCurrencies: string[]): Promise<FetchedData<Record<string, Record<string, number>>>> {
+    const ids = coinIds.map(encodeURIComponent).join(",");
+    const vs = vsCurrencies.map((c) => encodeURIComponent(c.toLowerCase())).join(",");
+    return this.request(`/simple/price?ids=${ids}&vs_currencies=${vs}&include_last_updated_at=true`);
+  }
+
+  getCoinHistory(coinId: string, ddMmYyyy: string): Promise<FetchedData<{ market_data?: { current_price?: Record<string, number> } }>> {
+    return this.request(`/coins/${encodeURIComponent(coinId)}/history?date=${encodeURIComponent(ddMmYyyy)}&localization=false`);
+  }
+
+  getOnchainToken(address: string): Promise<FetchedData<{
+    data: {
+      attributes: {
+        address: string;
+        name: string;
+        symbol: string;
+        decimals?: number;
+        price_usd?: string | null;
+        total_reserve_in_usd?: string | null;
+      };
+    };
+  }>> {
+    return this.request(`/onchain/networks/solana/tokens/${encodeURIComponent(address)}`);
+  }
+
+  getOnchainTokenInfo(address: string): Promise<FetchedData<{
+    data: {
+      attributes: {
+        mint_authority?: string | null;
+        freeze_authority?: string | null;
+      };
+    };
+  }>> {
+    return this.request(`/onchain/networks/solana/tokens/${encodeURIComponent(address)}/info`);
+  }
+
+  getOnchainTokenPools(address: string): Promise<FetchedData<{
+    data: Array<{
+      id: string;
+      attributes: {
+        address: string;
+        name: string;
+        reserve_in_usd?: string | null;
+        price_change_percentage?: Record<string, string | undefined>;
+      };
+    }>;
+  }>> {
+    return this.request(`/onchain/networks/solana/tokens/${encodeURIComponent(address)}/pools?page=1`);
+  }
+}
