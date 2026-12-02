@@ -138,6 +138,7 @@ describe("Settlement", () => {
     });
     const parsedTx = Transaction.from(Buffer.from(built.transactionBase64, "base64"));
     expect(parsedTx.instructions.length).toBe(4); // swap + createAta + transferChecked + memo
+    expect(parsedTx.instructions[1].programId.toBase58()).toBe("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL");
 
     // Expired quote (>30s) must throw QUOTE_EXPIRED
     await expect(
@@ -162,5 +163,19 @@ describe("Settlement", () => {
         nowMs,
       })
     ).rejects.toThrow(SettlementError);
+  });
+
+  it("verifies recorded mainnet simulateTransaction results for USDC, SOL, JUP, and BONK", () => {
+    const sim = JSON.parse(
+      fs.readFileSync(path.resolve(process.cwd(), "fixtures/simulations/simulate_summary.json"), "utf8")
+    ) as {
+      results: Array<{ symbol: string; simOk: boolean; err: unknown; unitsConsumed: number; quoteMode: string }>;
+    };
+    expect(sim.results.map((r) => r.symbol)).toEqual(["USDC", "SOL", "JUP", "BONK"]);
+    for (const r of sim.results) {
+      expect(r.simOk).toBe(true);
+      expect(r.err).toBeNull();
+      expect(r.unitsConsumed).toBeGreaterThan(0);
+    }
   });
 });

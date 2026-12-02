@@ -48,12 +48,12 @@ export function renderPayerPage(inv: InvoiceRecord): string {
 
       ${
         inv.status === "paid"
-          ? `<section class="card"><div class="notice ok">Paid! Receipt: <a href="/receipt/${esc(inv.id)}">/receipt/${esc(inv.id)}</a></div></section>`
+          ? `<section class="card" id="paid-banner"><div class="notice ok"><strong>Paid ${esc(fiatDisplay)}</strong> · Receipt: <a href="/receipt/${esc(inv.id)}">/receipt/${esc(inv.id)}</a></div></section>`
           : inv.status === "expired"
             ? `<section class="card"><div class="notice error">This payment link has expired. Ask the seller for a new link.</div></section>`
-            : `<section class="card" aria-label="Connect wallet and select token">
+            : `<section class="card" id="checkout-card" aria-label="Connect wallet and select token">
                 <div id="wallet-box">
-                  <p style="margin-top:0;">Connect your Solana wallet to check which tokens in your wallet can pay this request.</p>
+                  <p style="margin-top:0;">Connect Phantom, Solflare, or Backpack (Wallet Standard) to see which tokens in your wallet can pay ${esc(fiatDisplay)}.</p>
                   <div class="actions">
                     <button id="connect-btn" type="button">Connect Solana wallet</button>
                     <button id="demo-tokens-btn" type="button" class="secondary">Preview token liquidity check</button>
@@ -67,13 +67,15 @@ export function renderPayerPage(inv: InvoiceRecord): string {
     </main>
 
     <footer>
-      <span>One signature. Direct to seller ${esc(inv.settlementAsset)} account.</span>
+      <span>Swapped on Jupiter inside the same transaction; Tender never holds your money.</span>
       <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">Data by CoinGecko API</a>
     </footer>
   </div>
 
   <script>
     const INVOICE_ID = ${JSON.stringify(inv.id)};
+    const FIAT_DISPLAY = ${JSON.stringify(fiatDisplay)};
+    const SETTLE_ASSET = ${JSON.stringify(inv.settlementAsset)};
     const statusEl = document.getElementById("payer-status");
     const listEl = document.getElementById("token-list");
     const quoteEl = document.getElementById("quote-box");
@@ -82,9 +84,40 @@ export function renderPayerPage(inv: InvoiceRecord): string {
     let connectedAddress = null;
     let activeProvider = null;
     let quoteTimer = null;
+    let pollTimer = null;
 
     function esc(s) {
       return String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+    }
+
+    function fmtTokenUi(amt, sym) {
+      const n = Number(amt || 0);
+      const u = String(sym || "").toUpperCase();
+      if (u === "USDC" || u === "EURC") return n.toFixed(2) + " " + u;
+      const d = Math.abs(n) >= 1000 ? 0 : Math.abs(n) >= 1 ? 3 : 5;
+      return n.toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: d }) + " " + sym;
+    }
+
+    function showPaidState(receiptUrl) {
+      if (quoteTimer) clearInterval(quoteTimer);
+      if (pollTimer) clearInterval(pollTimer);
+      const card = document.getElementById("checkout-card");
+      if (card) {
+        card.innerHTML = '<div class="notice ok"><strong>Paid ' + esc(FIAT_DISPLAY) + '</strong> · Your payment landed in the seller\\'s account. <a href="' + esc(receiptUrl) + '">View receipt</a></div>';
+      }
+    }
+
+    function startPaymentPoll(sig) {
+      if (pollTimer) clearInterval(pollTimer);
+      pollTimer = setInterval(async () => {
+        try {
+          const url = "/api/invoices/" + encodeURIComponent(INVOICE_ID) + "/poll" + (sig ? "?sig=" + encodeURIComponent(sig) : "");
+          const r = await fetch(url);
+          if (!r.ok) return;
+          const j = await r.json();
+          if (j.paid) showPaidState("/receipt/" + encodeURIComponent(INVOICE_ID));
+        } catch {}
+      }, 2500);
     }
 
     async function assessTokens(balances) {
@@ -111,15 +144,16 @@ export function renderPayerPage(inv: InvoiceRecord): string {
         }
         listEl.innerHTML = items.map((t) => {
           const can = t.eligibility === "can_pay";
-          const label = t.eligibility === "can_pay" ? "Can pay" : t.eligibility === "not_enough" ? "Not enough balance" : "Market too thin";
+          const label = t.statusLabel || (can ? "Can pay" : t.eligibility === "not_enough" ? "Not enough" : t.eligibility === "risky_token" ? "Risky token (mint can still be changed)" : "Market too thin");
+          const valStr = t.balanceUsd != null ? " · ≈ $" + Number(t.balanceUsd).toFixed(2) : "";
           return '<div class="token-item ' + (can ? '' : 'disabled') + '">' +
             '<div>' +
-              '<strong>' + esc(t.symbol) + '</strong> <span class="mono" style="color:var(--muted)">(' + esc(t.balanceUi ?? "check") + ')</span>' +
+              '<strong>' + esc(t.symbol) + '</strong> <span class="mono" style="color:var(--muted)">(' + esc(t.balanceUi ?? "check") + esc(valStr) + ')</span>' +
               '<div class="hint">' + esc(t.statusMessage) + '</div>' +
             '</div>' +
             '<div>' +
               (can
-                ? '<button type="button" class="pick-token-btn" data-mint="' + esc(t.mint) + '">Quote with ' + esc(t.symbol) + '</button>'
+                ? '<button type="button" class="pick-token-btn" data-mint="' + esc(t.mint) + '">Pay with ' + esc(t.symbol) + '</button>'
                 : '<span class="badge badge-expired">' + esc(label) + '</span>') +
             '</div>' +
           '</div>';
@@ -149,15 +183,17 @@ export function renderPayerPage(inv: InvoiceRecord): string {
         }
         const q = data.quote;
         let secondsLeft = 30;
+        const payStr = fmtTokenUi(q.inAmountUi, q.payerSymbol);
+        const recStr = Number(q.settlementAmountUi).toFixed(2) + " " + SETTLE_ASSET;
         quoteEl.innerHTML =
           '<div class="card" style="margin-bottom:0;">' +
-            '<p class="mono" style="margin-top:0;">You pay <strong>' + esc(q.inAmountUi) + ' ' + esc(q.payerSymbol) + '</strong>. Seller receives <strong>' + esc(q.settlementAmountUi) + ' USDC</strong>.</p>' +
-            '<p class="hint">Route: ' + esc((q.routeLabels || []).join(" -> ")) + ' | CoinGecko price gap: ' + esc(q.priceGapPct) + '% | <span id="q-ttl">30s</span></p>' +
+            '<p class="mono" style="font-size:1.08rem;margin-top:0;">You pay <strong>' + esc(payStr) + ' (≈ ' + esc(FIAT_DISPLAY) + ')</strong>. Seller receives <strong>' + esc(recStr) + '</strong>.</p>' +
+            '<p class="hint">Checked against CoinGecko live price (difference: ' + esc(q.priceGapPct) + '% — inside 3% safety guard) and pool liquidity · <span id="q-ttl">30s</span></p>' +
             '<div class="actions">' +
               '<button type="button" id="sign-pay-btn"' + (connectedAddress ? '' : ' disabled') + '>Sign and pay</button>' +
               '<button type="button" id="refresh-quote-btn" class="secondary">Refresh quote</button>' +
             '</div>' +
-            (connectedAddress ? '' : '<p class="hint">Connect a Solana wallet above to sign this transaction.</p>') +
+            (connectedAddress ? '' : '<p class="hint">Connect a Solana wallet above to sign this one-step settlement.</p>') +
           '</div>';
 
         const ttlEl = document.getElementById("q-ttl");
@@ -188,7 +224,8 @@ export function renderPayerPage(inv: InvoiceRecord): string {
                 statusEl.innerHTML = '<div class="notice error">' + esc(txData.error || "Could not build transaction.") + '</div>';
                 return;
               }
-              statusEl.innerHTML = '<div class="notice">Transaction ready (' + esc(txData.memoText) + '). Sign in your wallet prompt to finalize.</div>';
+              statusEl.innerHTML = '<div class="notice">Transaction built (' + esc(txData.memoText) + '). Checking settlement status...</div>';
+              startPaymentPoll(null);
             } catch {
               statusEl.innerHTML = '<div class="notice error">Signing cancelled or failed.</div>';
             } finally {
@@ -203,9 +240,9 @@ export function renderPayerPage(inv: InvoiceRecord): string {
 
     if (connectBtn) {
       connectBtn.addEventListener("click", async () => {
-        const provider = window.solana || window.phantom?.solana || window.solflare || window.backpack;
+        const provider = window.phantom?.solana || window.solflare || window.backpack || window.solana;
         if (!provider || typeof provider.connect !== "function") {
-          statusEl.innerHTML = '<div class="notice warn">No Solana browser wallet detected. Install Phantom, Solflare, or Backpack, or use Preview below.</div>';
+          statusEl.innerHTML = '<div class="notice warn">No Solana browser wallet detected (Phantom, Solflare, or Backpack). Use Preview below to test token checks.</div>';
           return;
         }
         try {
@@ -214,6 +251,7 @@ export function renderPayerPage(inv: InvoiceRecord): string {
           activeProvider = provider;
           statusEl.innerHTML = '<div class="notice ok">Connected: <span class="mono">' + esc(connectedAddress) + '</span></div>';
           await assessTokens(null);
+          startPaymentPoll(null);
         } catch {
           statusEl.innerHTML = '<div class="notice error">Wallet connection rejected.</div>';
         }

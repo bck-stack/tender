@@ -1,7 +1,10 @@
 import {
+  AddressLookupTableAccount,
   PublicKey,
   Transaction,
   TransactionInstruction,
+  TransactionMessage,
+  VersionedTransaction,
 } from "@solana/web3.js";
 import { CoinGeckoPricingClient } from "../coingecko/client.js";
 import type { InvoiceRecord } from "../invoices/store.js";
@@ -262,12 +265,14 @@ export async function buildSettlementTransaction(params: {
   payerAddress: string;
   recentBlockhash: string;
   jupiterBaseUrl?: string;
+  rpcUrl?: string;
   fetchFn?: typeof fetch;
   nowMs?: number;
 }): Promise<{
   transactionBase64: string;
   memoText: string;
   mode: PaymentQuote["mode"];
+  version: "legacy" | "v0";
 }> {
   const nowMs = params.nowMs ?? Date.now();
   if (nowMs > params.quote.expiresAtMs) {
@@ -284,12 +289,11 @@ export async function buildSettlementTransaction(params: {
   const payerSettlementAta = deriveAta(payer, settlementMint);
   const memoText = `tender:${params.invoice.id}`;
 
-  const tx = new Transaction({
-    recentBlockhash: params.recentBlockhash,
-    feePayer: payer,
-  });
-
   if (params.quote.mode === "direct") {
+    const tx = new Transaction({
+      recentBlockhash: params.recentBlockhash,
+      feePayer: payer,
+    });
     tx.add(createAtaIdempotentInstruction(payer, sellerAta, seller, settlementMint));
     tx.add(
       createSplTransferCheckedInstruction({
@@ -307,6 +311,7 @@ export async function buildSettlementTransaction(params: {
       transactionBase64: Buffer.from(serialized).toString("base64"),
       memoText,
       mode: "direct",
+      version: "legacy",
     };
   }
 
@@ -329,23 +334,29 @@ export async function buildSettlementTransaction(params: {
   }
 
   const swapJson = (await swapRes.json()) as {
+    computeBudgetInstructions?: SerializedIx[];
     setupInstructions?: SerializedIx[];
     swapInstruction?: SerializedIx;
     cleanupInstruction?: SerializedIx | null;
+    addressLookupTableAddresses?: string[];
   };
 
+  const instructions: TransactionInstruction[] = [];
+  for (const ix of swapJson.computeBudgetInstructions || []) {
+    instructions.push(deserializeIx(ix));
+  }
   for (const ix of swapJson.setupInstructions || []) {
-    tx.add(deserializeIx(ix));
+    instructions.push(deserializeIx(ix));
   }
   if (swapJson.swapInstruction) {
-    tx.add(deserializeIx(swapJson.swapInstruction));
+    instructions.push(deserializeIx(swapJson.swapInstruction));
   }
   if (swapJson.cleanupInstruction) {
-    tx.add(deserializeIx(swapJson.cleanupInstruction));
+    instructions.push(deserializeIx(swapJson.cleanupInstruction));
   }
 
-  tx.add(createAtaIdempotentInstruction(payer, sellerAta, seller, settlementMint));
-  tx.add(
+  instructions.push(createAtaIdempotentInstruction(payer, sellerAta, seller, settlementMint));
+  instructions.push(
     createSplTransferCheckedInstruction({
       sourceAta: payerSettlementAta,
       mint: settlementMint,
@@ -355,13 +366,112 @@ export async function buildSettlementTransaction(params: {
       decimals: 6,
     })
   );
-  tx.add(createMemoInstruction(payer, memoText));
+  instructions.push(createMemoInstruction(payer, memoText));
 
+  const altAddresses = swapJson.addressLookupTableAddresses || [];
+  if (altAddresses.length > 0 && params.rpcUrl) {
+    const lookupAccounts = await fetchLookupTables(params.rpcUrl, altAddresses, fetchFn);
+    const msgV0 = new TransactionMessage({
+      payerKey: payer,
+      recentBlockhash: params.recentBlockhash,
+      instructions,
+    }).compileToV0Message(lookupAccounts);
+    const vtx = new VersionedTransaction(msgV0);
+    return {
+      transactionBase64: Buffer.from(vtx.serialize()).toString("base64"),
+      memoText,
+      mode: params.quote.mode,
+      version: "v0",
+    };
+  }
+
+  const tx = new Transaction({
+    recentBlockhash: params.recentBlockhash,
+    feePayer: payer,
+  });
+  for (const ix of instructions) tx.add(ix);
   const serialized = tx.serialize({ requireAllSignatures: false, verifySignatures: false });
   return {
     transactionBase64: Buffer.from(serialized).toString("base64"),
     memoText,
     mode: params.quote.mode,
+    version: "legacy",
+  };
+}
+
+async function fetchLookupTables(
+  rpcUrl: string,
+  addresses: string[],
+  fetchFn: typeof fetch
+): Promise<AddressLookupTableAccount[]> {
+  const res = await fetchFn(rpcUrl, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "getMultipleAccounts",
+      params: [addresses, { encoding: "base64" }],
+    }),
+    signal: AbortSignal.timeout(8_000),
+  });
+  if (!res.ok) return [];
+  const json = (await res.json()) as {
+    result?: { value?: Array<{ data?: [string, string] } | null> };
+  };
+  const values = json.result?.value || [];
+  const out: AddressLookupTableAccount[] = [];
+  for (let i = 0; i < addresses.length; i += 1) {
+    const rawB64 = values[i]?.data?.[0];
+    if (!rawB64) continue;
+    out.push(
+      new AddressLookupTableAccount({
+        key: new PublicKey(addresses[i]),
+        state: AddressLookupTableAccount.deserialize(Buffer.from(rawB64, "base64")),
+      })
+    );
+  }
+  return out;
+}
+
+export async function simulateTransactionOnRpc(params: {
+  transactionBase64: string;
+  rpcUrl: string;
+  fetchFn?: typeof fetch;
+}): Promise<{ ok: boolean; err: unknown; unitsConsumed: number | null; logs: string[] }> {
+  const fetchFn = params.fetchFn || ((input, init) => fetch(input, init));
+  const res = await fetchFn(params.rpcUrl, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "simulateTransaction",
+      params: [
+        params.transactionBase64,
+        {
+          encoding: "base64",
+          sigVerify: false,
+          replaceRecentBlockhash: true,
+          commitment: "confirmed",
+        },
+      ],
+    }),
+    signal: AbortSignal.timeout(12_000),
+  });
+  const json = (await res.json()) as {
+    error?: { message?: string };
+    result?: { value?: { err: unknown; unitsConsumed?: number; logs?: string[] } };
+  };
+  if (json.error) {
+    return { ok: false, err: json.error.message || json.error, unitsConsumed: null, logs: [] };
+  }
+  const val = json.result?.value;
+  return {
+    ok: val ? val.err === null : false,
+    err: val ? val.err : "No simulation result",
+    unitsConsumed: val?.unitsConsumed ?? null,
+    logs: val?.logs ?? [],
   };
 }
 

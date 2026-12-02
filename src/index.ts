@@ -160,6 +160,7 @@ export function createTenderApp(deps: TenderDeps = {}) {
             payerAddress: account,
             recentBlockhash: blockhash,
             jupiterBaseUrl: env.JUPITER_API_BASE,
+            rpcUrl: env.SOLANA_RPC_URL || "https://api.mainnet-beta.solana.com",
             fetchFn: deps.fetchFn,
             nowMs: nowFn(),
           });
@@ -275,22 +276,36 @@ export function createTenderApp(deps: TenderDeps = {}) {
             maxImpactPct: Number(env.PRICE_GUARD_MAX_GAP_PCT || "3.0"),
           });
           const hasEnough = b.balanceUi >= item.requiredTokenAmount;
+          const isRisky = item.securityWarnings.length > 0;
           const eligibility =
             item.status !== "can_pay"
               ? item.status
-              : body.balances
-                ? hasEnough
-                  ? "can_pay"
-                  : "not_enough"
-                : "can_pay";
+              : body.balances && !hasEnough
+                ? "not_enough"
+                : isRisky
+                  ? "risky_token"
+                  : "can_pay";
+          const balanceUsd = Number((b.balanceUi * item.priceUsd).toFixed(2));
+          const statusLabel =
+            eligibility === "can_pay"
+              ? "Can pay"
+              : eligibility === "not_enough"
+                ? "Not enough"
+                : eligibility === "risky_token"
+                  ? "Risky token (mint can still be changed)"
+                  : `Market too thin (you would lose ~${Math.max(1, Math.round(item.estimatedImpactPct))}%)`;
           assessed.push({
             ...item,
             balanceUi: b.balanceUi,
+            balanceUsd,
             eligibility,
+            statusLabel,
             statusMessage:
               eligibility === "not_enough"
                 ? `Need ${item.requiredTokenAmount} ${item.symbol} (have ${b.balanceUi}).`
-                : item.statusMessage,
+                : eligibility === "risky_token"
+                  ? "Risky token (mint can still be changed) — swap may fail or lose value."
+                  : item.statusMessage,
           });
         } catch {
           continue;
@@ -440,6 +455,7 @@ export function createTenderApp(deps: TenderDeps = {}) {
           payerAddress: body.payerAddress,
           recentBlockhash: blockhash,
           jupiterBaseUrl: env.JUPITER_API_BASE,
+          rpcUrl: env.SOLANA_RPC_URL || "https://api.mainnet-beta.solana.com",
           fetchFn: deps.fetchFn,
           nowMs: nowFn(),
         });
@@ -507,6 +523,37 @@ export function createTenderApp(deps: TenderDeps = {}) {
         historicalFiatValue,
       });
       return Response.json({ invoice: updated, confirmed: true });
+    }
+
+    const pollMatch = url.pathname.match(/^\/api\/invoices\/([A-Za-z0-9_-]+)\/poll$/);
+    if (request.method === "GET" && pollMatch) {
+      const inv = await store.get(pollMatch[1], nowFn());
+      if (!inv) return Response.json({ error: "Invoice not found." }, { status: 404 });
+      if (inv.status === "paid") {
+        return Response.json({ paid: true, invoice: inv, paidLabel: `Paid ${formatFiat(inv.fiatAmount, inv.fiatCurrency)}` });
+      }
+      const sig = (url.searchParams.get("sig") || "").trim();
+      const rpcUrl = env.SOLANA_RPC_URL || "";
+      if (sig && rpcUrl) {
+        const rpcRes = await confirmPaymentOnRpc({ signature: sig, rpcUrl, fetchFn: deps.fetchFn });
+        if (rpcRes.confirmed) {
+          const updated = await store.markPaid({
+            id: inv.id,
+            paidAt: new Date(nowFn()).toISOString(),
+            txSignature: sig,
+            payerMint: url.searchParams.get("mint") || "",
+            payerSymbol: url.searchParams.get("symbol") || inv.settlementAsset,
+            payerAmount: Number(url.searchParams.get("amount") || inv.settlementAmount),
+            historicalFiatValue: inv.fiatAmount,
+          });
+          return Response.json({
+            paid: true,
+            invoice: updated,
+            paidLabel: `Paid ${formatFiat(inv.fiatAmount, inv.fiatCurrency)}`,
+          });
+        }
+      }
+      return Response.json({ paid: false, invoice: inv });
     }
 
     const getInvMatch = url.pathname.match(/^\/api\/invoices\/([A-Za-z0-9_-]+)$/);

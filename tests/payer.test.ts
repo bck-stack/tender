@@ -61,9 +61,68 @@ describe("Payer UI", () => {
       }),
       {}
     );
-    const tokJson = (await tokRes.json()) as { tokens: Array<{ mint: string; eligibility: string }> };
-    const byMint = Object.fromEntries(tokJson.tokens.map((t) => [t.mint, t.eligibility]));
-    expect(byMint[JUP]).toBe("not_enough");
-    expect(byMint[BUFFETT]).toBe("market_too_thin");
+    const tokJson = (await tokRes.json()) as {
+      tokens: Array<{ mint: string; eligibility: string; statusLabel: string }>;
+    };
+    const byMint = Object.fromEntries(tokJson.tokens.map((t) => [t.mint, t]));
+    expect(byMint[JUP].eligibility).toBe("not_enough");
+    expect(byMint[JUP].statusLabel).toBe("Not enough");
+    expect(byMint[BUFFETT].eligibility).toBe("market_too_thin");
+    expect(byMint[BUFFETT].statusLabel).toMatch(/Market too thin \(you would lose ~\d+%\)/);
+
+    // Poll before confirmation -> paid: false; confirm -> poll returns paid: true with Paid €...
+    const beforePoll = (await (await app(new Request(`http://localhost/api/invoices/${invoice.id}/poll`), {})).json()) as { paid: boolean };
+    expect(beforePoll.paid).toBe(false);
+
+    await app(
+      new Request(`http://localhost/api/invoices/${invoice.id}/confirm`, {
+        method: "POST",
+        body: JSON.stringify({ txSignature: "5xSigTest1111111111111111111111111111111111", skipRpcCheck: true }),
+      }),
+      {}
+    );
+    const afterPoll = (await (await app(new Request(`http://localhost/api/invoices/${invoice.id}/poll`), {})).json()) as {
+      paid: boolean;
+      paidLabel: string;
+    };
+    expect(afterPoll.paid).toBe(true);
+    expect(afterPoll.paidLabel).toBe("Paid €5,000.00");
+  });
+
+  it("flags tokens with active mint authority as Risky token (mint can still be changed)", async () => {
+    const RISKY = Keypair.generate().publicKey.toBase58();
+    const fetchFn: typeof fetch = async (input) => {
+      const url = String(input);
+      if (url.includes("/supported_vs_currencies")) return new Response(JSON.stringify(loadBody("supported_vs_currencies.json")), { status: 200 });
+      if (url.includes("/simple/price")) return new Response(JSON.stringify(loadBody("fiat_8_currencies.json")), { status: 200 });
+      if (url.includes(`/tokens/${RISKY}/pools`)) return new Response(JSON.stringify(loadBody("token_jup_pools.json")), { status: 200 });
+      if (url.includes(`/tokens/${RISKY}/info`)) {
+        const info = structuredClone(loadBody("token_jup_info.json"));
+        info.data.attributes.mint_authority = "yes";
+        return new Response(JSON.stringify(info), { status: 200 });
+      }
+      if (url.includes(`/tokens/${RISKY}`)) return new Response(JSON.stringify(loadBody("token_jup.json")), { status: 200 });
+      return new Response("not found", { status: 404 });
+    };
+
+    const app = createTenderApp({ store: new MemoryInvoiceStore(), fetchFn });
+    const cRes = await app(
+      new Request("http://localhost/api/invoices", {
+        method: "POST",
+        body: JSON.stringify({ fiatAmount: 50, fiatCurrency: "EUR", description: "Audit", sellerAddress: Keypair.generate().publicKey.toBase58() }),
+      }),
+      {}
+    );
+    const { invoice } = (await cRes.json()) as { invoice: { id: string } };
+    const tRes = await app(
+      new Request(`http://localhost/api/invoices/${invoice.id}/tokens`, {
+        method: "POST",
+        body: JSON.stringify({ balances: [{ mint: RISKY, balanceUi: 5000 }] }),
+      }),
+      {}
+    );
+    const tJson = (await tRes.json()) as { tokens: Array<{ eligibility: string; statusLabel: string }> };
+    expect(tJson.tokens[0].eligibility).toBe("risky_token");
+    expect(tJson.tokens[0].statusLabel).toBe("Risky token (mint can still be changed)");
   });
 });

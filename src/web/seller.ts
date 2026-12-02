@@ -209,18 +209,35 @@ export function renderSellerPage(): string {
         const fiatStr = fiatSym + Number(inv.fiatAmount).toFixed(2);
         const settleStr = Number(inv.settlementAmount).toFixed(2) + " " + inv.settlementAsset;
         outputArea.innerHTML =
-          '<div class="card">' +
+          '<div class="card" id="seller-live-status">' +
             '<h2 style="margin-top:0;">Ready to share</h2>' +
             '<p class="mono"><strong>' + esc(fiatStr) + '</strong> = <strong>' + esc(settleStr) + '</strong> (' + esc(inv.description) + ')</p>' +
             '<p class="hint">Data by CoinGecko API (' + esc(inv.priceFetchedAt) + ')</p>' +
             '<div style="margin:14px 0;"><img src="' + esc(links.qrSvgUrl) + '" alt="Payment QR code" width="180" height="180" style="border:1px solid var(--border);" /></div>' +
             '<p><strong>Payment link:</strong> <a href="' + esc(links.payUrl) + '">' + esc(links.payUrl) + '</a></p>' +
             '<p><strong>Solana Blink URL:</strong> <a href="' + esc(links.blinkUrl) + '" target="_blank" rel="noreferrer">Open on dial.to</a></p>' +
+            '<p id="seller-paid-pill" class="notice warn" style="margin:10px 0;">Waiting for payment...</p>' +
             '<div class="actions">' +
-              '<button type="button" id="copy-wa-btn" class="secondary">Copy for WhatsApp / Telegram</button>' +
+              '<button type="button" id="copy-link-btn">Copy link</button>' +
+              '<button type="button" id="copy-wa-btn" class="secondary">Share to WhatsApp / Telegram</button>' +
               '<a href="/dashboard?seller=' + encodeURIComponent(inv.sellerAddress) + '">View in seller dashboard</a>' +
             '</div>' +
           '</div>';
+        document.getElementById("copy-link-btn").addEventListener("click", async () => {
+          try { await navigator.clipboard.writeText(links.payUrl); document.getElementById("copy-link-btn").textContent = "Copied!"; } catch {}
+        });
+        const sellerPoll = setInterval(async () => {
+          try {
+            const pr = await fetch("/api/invoices/" + encodeURIComponent(inv.id) + "/poll");
+            if (!pr.ok) return;
+            const pj = await pr.json();
+            if (pj.paid) {
+              clearInterval(sellerPoll);
+              const pill = document.getElementById("seller-paid-pill");
+              if (pill) { pill.className = "notice ok"; pill.textContent = pj.paidLabel || ("Paid " + fiatStr); }
+            }
+          } catch {}
+        }, 3000);
         document.getElementById("copy-wa-btn").addEventListener("click", async () => {
           try {
             await navigator.clipboard.writeText(links.shareMessage);
