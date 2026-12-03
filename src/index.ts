@@ -11,7 +11,7 @@ import {
   type InvoiceStore,
 } from "./invoices/store.js";
 import { assessPayerToken, convertFiatToSettlement, SETTLEMENT_MINTS } from "./pricing/converter.js";
-import { formatFiat } from "./pricing/format.js";
+import { formatFiat, formatTokenAmount } from "./pricing/format.js";
 import {
   ACTIONS_CORS_HEADERS,
   buildActionGetMetadata,
@@ -84,6 +84,11 @@ const CreateInvoiceBodySchema = z.object({
   settlementAsset: z.enum(["USDC", "EURC"]).default("USDC"),
   ttlMinutes: z.number().int().min(1).max(1440).default(30),
 });
+
+/** Base58, 32 to 44 characters: the shape of a Solana wallet address. */
+function isLikelySolanaAddress(value: string): boolean {
+  return /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(value);
+}
 
 export function createTenderApp(deps: TenderDeps = {}) {
   const nowFn = deps.nowFn || (() => Date.now());
@@ -224,10 +229,9 @@ export function createTenderApp(deps: TenderDeps = {}) {
       const seller = (url.searchParams.get("seller") || "").trim();
       const month = (url.searchParams.get("month") || "").trim();
       const currentMonth = new Date(nowFn()).toISOString().slice(0, 7);
-      const invoices = filterInvoicesByMonth(
-        await store.listBySeller(seller || undefined, nowFn()),
-        month
-      );
+      const invoices = isLikelySolanaAddress(seller)
+        ? filterInvoicesByMonth(await store.listBySeller(seller, nowFn()), month)
+        : [];
       return new Response(renderDashboardPage(invoices, seller, month, currentMonth), {
         status: 200,
         headers: { "Content-Type": "text/html; charset=utf-8" },
@@ -237,20 +241,20 @@ export function createTenderApp(deps: TenderDeps = {}) {
     if (request.method === "GET" && url.pathname === "/api/dashboard") {
       const seller = (url.searchParams.get("seller") || "").trim();
       const month = (url.searchParams.get("month") || "").trim();
-      const invoices = filterInvoicesByMonth(
-        await store.listBySeller(seller || undefined, nowFn()),
-        month
-      );
+      if (!isLikelySolanaAddress(seller)) {
+        return Response.json({ error: "Pass ?seller=<your Solana wallet address>." }, { status: 400 });
+      }
+      const invoices = filterInvoicesByMonth(await store.listBySeller(seller, nowFn()), month);
       return Response.json({ invoices });
     }
 
     if (request.method === "GET" && url.pathname === "/api/dashboard/export.csv") {
       const seller = (url.searchParams.get("seller") || "").trim();
       const month = (url.searchParams.get("month") || "").trim();
-      const invoices = filterInvoicesByMonth(
-        await store.listBySeller(seller || undefined, nowFn()),
-        month
-      );
+      if (!isLikelySolanaAddress(seller)) {
+        return Response.json({ error: "Pass ?seller=<your Solana wallet address>." }, { status: 400 });
+      }
+      const invoices = filterInvoicesByMonth(await store.listBySeller(seller, nowFn()), month);
       const csvName = /^\d{4}-\d{2}$/.test(month)
         ? `tender-payments-${month}.csv`
         : "tender-payments.csv";
@@ -353,7 +357,7 @@ export function createTenderApp(deps: TenderDeps = {}) {
             statusLabel,
             statusMessage:
               eligibility === "not_enough"
-                ? `Need ${item.requiredTokenAmount} ${item.symbol} (have ${b.balanceUi}).`
+                ? `Need ${formatTokenAmount(item.requiredTokenAmount, item.symbol)} (you have ${formatTokenAmount(b.balanceUi, item.symbol)}).`
                 : eligibility === "risky_token"
                   ? "Risky token (mint can still be changed) — swap may fail or lose value."
                   : item.statusMessage,

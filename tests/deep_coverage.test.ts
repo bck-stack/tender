@@ -163,11 +163,11 @@ describe("Memory store & CSV export", () => {
 });
 
 describe("Share links, poll endpoint, and API routes", () => {
-  it("generates dial.to Blink URL, QR SVG, and share text", () => {
+  it("generates the Solana Action URI, QR SVG, and share text", () => {
     const inv = makeInvoice({ id: "inv_share99", fiatAmount: 45, fiatCurrency: "USD", description: "Coffee" });
     const links = buildInvoiceShareLinks(inv, "https://tender.example");
     expect(links.payUrl).toBe("https://tender.example/pay/inv_share99");
-    expect(links.blinkUrl).toContain("https://dial.to/?action=");
+    expect(links.blinkUrl).toBe(`solana-action:${links.actionUrl}`);
     expect(links.shareMessage).toContain("$45.00");
     const svg = renderPaymentQrSvg(links.payUrl);
     expect(svg).toContain("<svg");

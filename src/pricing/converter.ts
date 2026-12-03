@@ -15,6 +15,18 @@ export const SETTLEMENT_MINTS: Record<SettlementAsset, { mint: string; coinId: s
   },
 };
 
+/**
+ * Stablecoins issued by a regulated company keep mint and freeze authority on purpose (the
+ * issuer mints against deposits and must be able to freeze by law). For them an active
+ * authority is not a sign of a risky token, so it is not reported as a warning.
+ */
+export const ISSUER_MANAGED_STABLECOINS: ReadonlySet<string> = new Set([
+  "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", // USDC (Circle)
+  "HzwqbKZw8HxMN6bF2yFZNrht3c2iXXzpKcFu7uBEDKtr", // EURC (Circle)
+  "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB", // USDT (Tether)
+  "2b1kV6DkPAnxd5ixfnxCpjxmKwqjjaYmCZfHsFu24GXo", // PYUSD (Paxos)
+]);
+
 export interface FiatToSettlementQuote {
   fiatAmount: number;
   fiatCurrency: string;
@@ -122,7 +134,7 @@ export async function assessPayerToken(params: {
   }
 
   const securityWarnings: string[] = [];
-  const infoAttrs = infoRes?.value.data.attributes;
+  const infoAttrs = ISSUER_MANAGED_STABLECOINS.has(params.mint) ? undefined : infoRes?.value.data.attributes;
   if (infoAttrs?.mint_authority && infoAttrs.mint_authority !== "no" && infoAttrs.mint_authority !== "false") {
     securityWarnings.push("Mint authority is still active.");
   }

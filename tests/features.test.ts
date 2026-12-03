@@ -32,9 +32,11 @@ function makeInvoice(overrides: Partial<InvoiceRecord> = {}): InvoiceRecord {
 describe("Timeline Blink, monthly tax export and price tag features", () => {
   it("filters dashboard and CSV export by YYYY-MM month and renders Download this month CTA", async () => {
     const store = new MemoryInvoiceStore();
+    const SELLER = Keypair.generate().publicKey.toBase58();
     await store.create(
       makeInvoice({
         id: "inv_nov",
+        sellerAddress: SELLER,
         createdAt: "2026-11-18T10:00:00Z",
         status: "paid",
         paidAt: "2026-11-18T10:05:00Z",
@@ -47,6 +49,7 @@ describe("Timeline Blink, monthly tax export and price tag features", () => {
     await store.create(
       makeInvoice({
         id: "inv_dec",
+        sellerAddress: SELLER,
         createdAt: "2026-12-02T10:00:00Z",
         status: "paid",
         paidAt: "2026-12-02T10:05:00Z",
@@ -60,18 +63,32 @@ describe("Timeline Blink, monthly tax export and price tag features", () => {
     expect(filterInvoicesByMonth(await store.listBySeller(), "2026-12").map((i) => i.id)).toEqual(["inv_dec"]);
 
     const app = createTenderApp({ store, nowFn: () => Date.parse("2026-12-02T20:00:00Z") });
-    const dashRes = await app(new Request("http://localhost/dashboard"), {});
+    const dashRes = await app(new Request(`http://localhost/dashboard?seller=${SELLER}`), {});
     const dashHtml = await dashRes.text();
     expect(dashHtml).toContain("Download this month (2026-12)");
-    expect(dashHtml).toContain("/api/dashboard/export.csv?month=2026-12");
+    expect(dashHtml).toContain(`/api/dashboard/export.csv?seller=${SELLER}&amp;month=2026-12`);
 
-    const csvRes = await app(new Request("http://localhost/api/dashboard/export.csv?month=2026-12"), {});
+    const csvRes = await app(new Request(`http://localhost/api/dashboard/export.csv?seller=${SELLER}&month=2026-12`), {});
     expect(csvRes.headers.get("Content-Disposition")).toContain("tender-payments-2026-12.csv");
     const csv = await csvRes.text();
     expect(csv).toContain("inv_dec");
     expect(csv).not.toContain("inv_nov");
     expect(csv).toContain("4.49");
     expect(csv).toContain("sigDec");
+  });
+
+  it("never lists payment links without a wallet address", async () => {
+    const store = new MemoryInvoiceStore();
+    await store.create(makeInvoice({ id: "inv_private", description: "Private order" }));
+    const app = createTenderApp({ store });
+    const html = await (await app(new Request("http://localhost/dashboard"), {})).text();
+    expect(html).not.toContain("inv_private");
+    expect(html).not.toContain("Private order");
+    expect(html).toContain("Paste the Solana wallet you receive payments to");
+    expect(html).not.toContain("Export CSV");
+    expect((await app(new Request("http://localhost/api/dashboard"), {})).status).toBe(400);
+    expect((await app(new Request("http://localhost/api/dashboard/export.csv"), {})).status).toBe(400);
+    expect((await app(new Request("http://localhost/api/dashboard?seller=not-an-address"), {})).status).toBe(400);
   });
 
   it("serves printable A6 price tag page with QR code and Data by CoinGecko API attribution", async () => {

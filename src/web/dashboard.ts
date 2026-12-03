@@ -126,12 +126,16 @@ export function renderDashboardPage(
     <header>
       <div>
         <h1>Seller dashboard</h1>
-        <p class="sub">${sellerFilter ? `Filtering seller: ${esc(sellerFilter)}` : "All recent payment requests"}</p>
+        <p class="sub">${sellerFilter ? `Payment links for ${esc(sellerFilter)}` : "Enter the wallet you get paid to"}</p>
       </div>
       <nav style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
         <a href="/">New payment link</a>
-        <a class="badge badge-paid" style="padding:7px 12px;text-decoration:none;" href="${esc(downloadMonthHref)}">Download this month (${esc(activeMonth)})</a>
-        <a class="mono" href="${esc(exportHref)}">Export CSV</a>
+        ${
+          sellerFilter
+            ? `<a class="badge badge-paid" style="padding:7px 12px;text-decoration:none;" href="${esc(downloadMonthHref)}">Download this month (${esc(activeMonth)})</a>
+        <a class="mono" href="${esc(exportHref)}">Export CSV</a>`
+            : ""
+        }
       </nav>
     </header>
 
@@ -139,15 +143,17 @@ export function renderDashboardPage(
       <section class="card">
         <form method="get" action="/dashboard" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px;">
           <label for="seller-filter" style="position:absolute;left:-9999px;">Filter by seller Solana address</label>
-          <input id="seller-filter" name="seller" type="text" value="${esc(sellerFilter)}" placeholder="Filter by seller Solana address" style="flex:1;min-width:200px;" />
+          <input id="seller-filter" name="seller" type="text" value="${esc(sellerFilter)}" placeholder="Your Solana wallet address" style="flex:1;min-width:200px;" />
           <label for="month-filter" style="position:absolute;left:-9999px;">Filter by month (YYYY-MM)</label>
           <input id="month-filter" name="month" type="month" value="${esc(monthFilter)}" style="width:170px;" />
           <button type="submit">Filter</button>
         </form>
 
         ${
-          invoices.length === 0
-            ? `<div class="notice">No invoices found yet. <a href="/">Create your first payment link</a>.</div>`
+          !sellerFilter
+            ? `<div class="notice">Paste the Solana wallet you receive payments to and press Filter to see its payment links, what each payment was worth when it landed, and a CSV for your accounts. Payments on Solana are public, so anyone with the address can look it up on a block explorer too.</div>`
+            : invoices.length === 0
+            ? `<div class="notice">No payment links for this wallet yet. <a href="/">Create your first payment link</a>.</div>`
             : `<div class="table-wrap"><table>
                 <thead>
                   <tr>

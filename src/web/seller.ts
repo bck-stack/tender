@@ -141,10 +141,20 @@ export function renderSellerPage(): string {
 
       <div id="status-area" aria-live="polite"></div>
       <section id="output-area" aria-label="Created payment link"></section>
+
+      <section class="card" aria-label="How Tender works">
+        <h2 style="margin-top:0;font-size:1.1rem;">How it works</h2>
+        <ol style="margin:0;padding-left:1.2rem;line-height:1.6;">
+          <li><strong>You set a price in your own currency.</strong> Tender turns it into an exact amount of USDC (a digital dollar) or EURC (a digital euro) at today's rate from CoinGecko.</li>
+          <li><strong>You share one link</strong> by message, as a QR code, a printable price tag, or a post on X.</li>
+          <li><strong>Your customer pays with whatever Solana token they hold.</strong> Tender only offers tokens with enough market depth to swap without a big loss, and swaps them inside the same payment, so you always receive the exact amount you asked for.</li>
+        </ol>
+        <p class="hint" style="margin:10px 0 0;">You need a Solana wallet address to get paid (Phantom, Solflare or Backpack). The payment goes from your customer's wallet to yours in one transaction; Tender never holds the money. Your dashboard keeps each payment's value in your currency at the moment it arrived, ready to export for your accounts.</p>
+      </section>
     </main>
 
     <footer>
-      <span>Non-custodial Solana settlement via Jupiter &amp; SPL Transfer.</span>
+      <span>Payments go straight from your customer's wallet to yours on Solana. Tender never holds money.</span>
       <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">Data by CoinGecko API</a>
     </footer>
   </div>
@@ -254,7 +264,7 @@ export function renderSellerPage(): string {
             '<p class="hint">' + esc(formatPricedUtc(inv.priceFetchedAt)) + ' · Data by CoinGecko API</p>' +
             '<div style="margin:14px 0;"><img src="' + esc(links.qrSvgUrl) + '" alt="Payment QR code" width="220" height="220" style="border:1px solid var(--border);" /></div>' +
             '<p><strong>Payment link:</strong> <a href="' + esc(links.payUrl) + '">' + esc(links.payUrl) + '</a></p>' +
-            '<div class="notice ok" style="margin:10px 0;"><strong>Pay from the timeline (Solana Blink):</strong> Paste <a href="' + esc(links.blinkUrl) + '" target="_blank" rel="noreferrer">this Blink link</a> on X or open in a Blink-enabled wallet (<span class="mono">' + esc(links.actionUrl) + '</span>).</div>' +
+            '<div class="notice ok" style="margin:10px 0;"><strong>Pay from the timeline (Solana Blink):</strong> post the payment link on X: in wallets that show Blinks (Phantom, Backpack) a Pay button appears right in the post. Anyone else can pay with the link itself.</div>' +
             '<p id="seller-paid-pill" class="notice warn" style="margin:10px 0;">Waiting for payment...</p>' +
             '<div class="actions">' +
               '<button type="button" id="copy-link-btn">Copy link</button>' +

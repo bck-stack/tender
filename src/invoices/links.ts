@@ -13,7 +13,9 @@ export interface InvoiceShareLinks {
 export function buildInvoiceShareLinks(inv: InvoiceRecord, origin: string): InvoiceShareLinks {
   const payUrl = `${origin}/pay/${encodeURIComponent(inv.id)}`;
   const actionUrl = `${origin}/api/actions/pay/${encodeURIComponent(inv.id)}`;
-  const blinkUrl = `https://dial.to/?action=${encodeURIComponent(`solana-action:${actionUrl}`)}`;
+  // The Solana Action URI for this invoice. Blink clients resolve it (and /pay links, through
+  // /actions.json) to the same Action, so no third-party viewer is needed.
+  const blinkUrl = `solana-action:${actionUrl}`;
   const qrSvgUrl = `${origin}/api/invoices/${encodeURIComponent(inv.id)}/qr.svg`;
   const shareMessage = `Pay ${formatFiat(inv.fiatAmount, inv.fiatCurrency)} for "${inv.description}" with any Solana token: ${payUrl}`;
 

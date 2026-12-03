@@ -223,4 +223,17 @@ describe("Token liquidity & security classification matrix", () => {
     expect(res.securityWarnings[0]).toContain("Mint authority");
     expect(res.securityWarnings[1]).toContain("Freeze authority");
   });
+
+  it("does not flag issuer-managed stablecoins (USDC, USDT) whose issuer keeps mint and freeze authority", async () => {
+    for (const mint of ["EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB"]) {
+      const client = makeFixtureClient({
+        [`/tokens/${mint}/info`]: { data: { attributes: { mint_authority: "yes", freeze_authority: "yes" } } },
+        [`/tokens/${mint}/pools`]: loadFixtureBody("token_jup_pools.json"),
+        [`/tokens/${mint}`]: loadFixtureBody("token_jup.json"),
+      });
+      const res = await assessPayerToken({ client, mint, settlementUsdAmount: 20 });
+      expect(res.securityWarnings).toEqual([]);
+    }
+  });
 });
+

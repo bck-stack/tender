@@ -136,7 +136,8 @@ export function renderPayerPage(inv: InvoiceRecord): string {
           statusEl.innerHTML = '<div class="notice error">' + esc(data.error || "Unable to load tokens.") + '</div>';
           return;
         }
-        statusEl.innerHTML = "";
+        statusEl.innerHTML = assessTokens.sampleNote ? '<div class="notice">' + esc(assessTokens.sampleNote) + '</div>' : "";
+        assessTokens.sampleNote = "";
         const items = data.tokens || [];
         if (!items.length) {
           listEl.innerHTML = '<div class="notice warn">No supported Solana tokens found in this wallet.</div>';
@@ -148,7 +149,7 @@ export function renderPayerPage(inv: InvoiceRecord): string {
           const valStr = t.balanceUsd != null ? " · ≈ $" + Number(t.balanceUsd).toFixed(2) : "";
           return '<div class="token-item ' + (can ? '' : 'disabled') + '">' +
             '<div>' +
-              '<strong>' + esc(t.symbol) + '</strong> <span class="mono" style="color:var(--muted)">(' + esc(t.balanceUi ?? "check") + esc(valStr) + ')</span>' +
+              '<strong>' + esc(t.symbol) + '</strong> <span class="mono" style="color:var(--muted)">(' + esc(t.balanceUi == null ? "check" : Number(t.balanceUi).toLocaleString("en-US", { maximumFractionDigits: 6 })) + esc(valStr) + ')</span>' +
               '<div class="hint">' + esc(t.statusMessage) + '</div>' +
             '</div>' +
             '<div>' +
@@ -260,6 +261,7 @@ export function renderPayerPage(inv: InvoiceRecord): string {
 
     if (previewBtn) {
       previewBtn.addEventListener("click", () => {
+        assessTokens.sampleNote = "Sample wallet with 500 USDC, 1,000 JUP and 500,000 BUFFETT. Connect your own wallet to see your tokens.";
         assessTokens([
           { mint: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", balanceUi: 500 },
           { mint: "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN", balanceUi: 1000 },

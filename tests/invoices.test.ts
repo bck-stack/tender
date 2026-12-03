@@ -68,7 +68,7 @@ describe("Invoices", () => {
     };
     expect(created.invoice.status).toBe("pending");
     expect(created.invoice.settlementAmount).toBeGreaterThan(125);
-    expect(created.links.blinkUrl).toContain("dial.to");
+    expect(created.links.blinkUrl).toMatch(/^solana-action:https?:\/\/.+\/api\/actions\/pay\/inv_/);
 
     const qrRes = await app(new Request(created.links.qrSvgUrl), {});
     expect(qrRes.status).toBe(200);
