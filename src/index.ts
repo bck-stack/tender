@@ -150,7 +150,7 @@ export function createTenderApp(deps: TenderDeps = {}) {
           });
           let blockhash = body.recentBlockhash;
           if (!blockhash) {
-            const rpcUrl = env.SOLANA_RPC_URL || "https://api.mainnet-beta.solana.com";
+            const rpcUrl = env.SOLANA_RPC_URL || "https://solana-rpc.publicnode.com";
             const rpcRes = await (deps.fetchFn || ((i, init) => fetch(i, init)))(rpcUrl, {
               method: "POST",
               headers: { "Content-Type": "application/json" },
@@ -165,7 +165,7 @@ export function createTenderApp(deps: TenderDeps = {}) {
             payerAddress: account,
             recentBlockhash: blockhash,
             jupiterBaseUrl: env.JUPITER_API_BASE,
-            rpcUrl: env.SOLANA_RPC_URL || "https://api.mainnet-beta.solana.com",
+            rpcUrl: env.SOLANA_RPC_URL || "https://solana-rpc.publicnode.com",
             fetchFn: deps.fetchFn,
             nowMs: nowFn(),
           });
@@ -493,7 +493,7 @@ export function createTenderApp(deps: TenderDeps = {}) {
         }
         let blockhash = body.recentBlockhash;
         if (!blockhash) {
-          const rpcUrl = env.SOLANA_RPC_URL || "https://api.mainnet-beta.solana.com";
+          const rpcUrl = env.SOLANA_RPC_URL || "https://solana-rpc.publicnode.com";
           const res = await (deps.fetchFn || ((i, init) => fetch(i, init)))(rpcUrl, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -508,7 +508,7 @@ export function createTenderApp(deps: TenderDeps = {}) {
           payerAddress: body.payerAddress,
           recentBlockhash: blockhash,
           jupiterBaseUrl: env.JUPITER_API_BASE,
-          rpcUrl: env.SOLANA_RPC_URL || "https://api.mainnet-beta.solana.com",
+          rpcUrl: env.SOLANA_RPC_URL || "https://solana-rpc.publicnode.com",
           fetchFn: deps.fetchFn,
           nowMs: nowFn(),
         });
@@ -539,7 +539,7 @@ export function createTenderApp(deps: TenderDeps = {}) {
       if (!body.skipRpcCheck) {
         const rpcRes = await confirmPaymentOnRpc({
           signature: body.txSignature,
-          rpcUrl: env.SOLANA_RPC_URL || "https://api.mainnet-beta.solana.com",
+          rpcUrl: env.SOLANA_RPC_URL || "https://solana-rpc.publicnode.com",
           fetchFn: deps.fetchFn,
         });
         if (!rpcRes.confirmed) {
