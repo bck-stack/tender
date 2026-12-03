@@ -1,3 +1,5 @@
+import { CURRENCY_SYMBOLS, REGION_TO_CURRENCY } from "../pricing/format.js";
+
 export const TENDER_SHARED_CSS = `
 :root {
   --bg: #f7f6f2;
@@ -80,7 +82,7 @@ export function renderSellerPage(): string {
 
     <main>
       <section class="card" aria-label="Create payment request">
-        <h2 style="margin-top:0;font-size:1.2rem;">Get paid in crypto, receive dollars.</h2>
+        <h2 style="margin-top:0;font-size:1.2rem;">Create a payment link</h2>
         <form id="invoice-form">
           <div class="row">
             <div class="field">
@@ -89,10 +91,10 @@ export function renderSellerPage(): string {
             </div>
             <div class="field">
               <label for="currency-input">Currency</label>
-              <input id="currency-input" name="currency" list="currency-list" value="EUR" placeholder="Search currency (EUR, USD, GBP...)" required />
+              <input id="currency-input" name="currency" list="currency-list" value="USD" placeholder="Search currency (USD, EUR, GBP...)" required />
               <datalist id="currency-list">
-                <option value="EUR">EUR — Euro</option>
                 <option value="USD">USD — US Dollar</option>
+                <option value="EUR">EUR — Euro</option>
                 <option value="GBP">GBP — British Pound</option>
                 <option value="CAD">CAD — Canadian Dollar</option>
                 <option value="AUD">AUD — Australian Dollar</option>
@@ -148,15 +150,22 @@ export function renderSellerPage(): string {
   </div>
 
   <script>
+    const REGION_CURRENCY = ${JSON.stringify(REGION_TO_CURRENCY)};
+    const CURRENCY_SYMBOLS = ${JSON.stringify(CURRENCY_SYMBOLS)};
     const curSel = document.getElementById("currency-input");
     const curList = document.getElementById("currency-list");
-    const lang = (navigator.language || "").toUpperCase();
-    if (lang.includes("GB")) curSel.value = "GBP";
-    else if (lang.includes("US")) curSel.value = "USD";
-    else if (lang.includes("CA")) curSel.value = "CAD";
-    else if (lang.includes("AU")) curSel.value = "AUD";
-    else if (lang.includes("PH")) curSel.value = "PHP";
-    else if (lang.includes("MY")) curSel.value = "MYR";
+    function detectCurrencyFromBrowser() {
+      try {
+        const tag = String(navigator.language || "en-US").trim();
+        const cuMatch = tag.match(/-u-(?:[a-z0-9-]+-)*cu-([a-z]{3})(?:-|$)/i);
+        if (cuMatch) return cuMatch[1].toUpperCase();
+        const region = new Intl.Locale(tag).maximize().region;
+        return (region && REGION_CURRENCY[region]) || "USD";
+      } catch {
+        return "USD";
+      }
+    }
+    curSel.value = detectCurrencyFromBrowser();
     fetch("/api/currencies").then(r => r.ok ? r.json() : null).then(d => {
       if (!d || !Array.isArray(d.currencies) || !curList) return;
       const existing = new Set(Array.from(curList.options).map(o => o.value));
@@ -224,7 +233,7 @@ export function renderSellerPage(): string {
         statusArea.innerHTML = "";
         const inv = data.invoice;
         const links = data.links;
-        const symMap = { EUR: "€", USD: "$", GBP: "£", CAD: "CA$", AUD: "A$", MYR: "RM", NGN: "₦", PHP: "₱", JPY: "¥" };
+        const symMap = CURRENCY_SYMBOLS;
         const fiatSym = symMap[inv.fiatCurrency] || (inv.fiatCurrency + " ");
         const fiatStr = fiatSym + Number(inv.fiatAmount).toFixed(2);
         const settleStr = Number(inv.settlementAmount).toFixed(2) + " " + inv.settlementAsset;

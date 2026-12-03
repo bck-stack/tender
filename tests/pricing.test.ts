@@ -3,6 +3,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { CoinGeckoPricingClient, PricingError } from "../src/coingecko/client.js";
 import { assessPayerToken, convertFiatToSettlement } from "../src/pricing/converter.js";
+import { detectCurrencyFromLocale } from "../src/pricing/format.js";
 
 const FIXTURES_DIR = path.resolve(process.cwd(), "fixtures");
 
@@ -108,5 +109,16 @@ describe("Tender Pricing", () => {
       settlementUsdAmount: 50,
     });
     expect(noPool.status).toBe("no_pools");
+  });
+
+  it("derives currency generically from Intl.Locale region and falls back to USD", () => {
+    expect(detectCurrencyFromLocale("en-US")).toBe("USD");
+    expect(detectCurrencyFromLocale("en-GB")).toBe("GBP");
+    expect(detectCurrencyFromLocale("fr")).toBe("EUR");
+    expect(detectCurrencyFromLocale("ja")).toBe("JPY");
+    expect(detectCurrencyFromLocale("pt-BR")).toBe("BRL");
+    expect(detectCurrencyFromLocale("en-US-u-cu-cad")).toBe("CAD");
+    expect(detectCurrencyFromLocale("und-ZZ")).toBe("USD");
+    expect(detectCurrencyFromLocale("")).toBe("USD");
   });
 });

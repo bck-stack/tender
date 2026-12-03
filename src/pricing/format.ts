@@ -1,4 +1,4 @@
-const CURRENCY_SYMBOLS: Record<string, string> = {
+export const CURRENCY_SYMBOLS: Record<string, string> = {
   USD: "$",
   EUR: "€",
   GBP: "£",
@@ -17,6 +17,36 @@ const CURRENCY_SYMBOLS: Record<string, string> = {
   ZAR: "R",
   AED: "AED ",
 };
+
+/** ISO 3166-1 region -> ISO 4217 currency code table (fallback: USD). */
+export const REGION_TO_CURRENCY: Record<string, string> = {
+  AD: "EUR", AT: "EUR", BE: "EUR", CY: "EUR", DE: "EUR", EE: "EUR", ES: "EUR",
+  FI: "EUR", FR: "EUR", GR: "EUR", HR: "EUR", IE: "EUR", IT: "EUR", LT: "EUR",
+  LU: "EUR", LV: "EUR", MC: "EUR", MT: "EUR", NL: "EUR", PT: "EUR", SI: "EUR",
+  SK: "EUR", SM: "EUR", VA: "EUR",
+  US: "USD", PR: "USD", EC: "USD", SV: "USD", PA: "USD",
+  GB: "GBP", CA: "CAD", AU: "AUD", NZ: "NZD", CH: "CHF", LI: "CHF",
+  JP: "JPY", KR: "KRW", CN: "CNY", HK: "HKD", TW: "TWD", SG: "SGD",
+  MY: "MYR", PH: "PHP", ID: "IDR", TH: "THB", VN: "VND", IN: "INR",
+  PK: "PKR", BD: "BDT", LK: "LKR", AE: "AED", SA: "SAR", QA: "QAR",
+  KW: "KWD", BH: "BHD", IL: "ILS", ZA: "ZAR", NG: "NGN", KE: "KES",
+  EG: "EGP", MA: "MAD", GH: "GHS", BR: "BRL", MX: "MXN", AR: "ARS",
+  CL: "CLP", CO: "COP", PE: "PEN", SE: "SEK", NO: "NOK", DK: "DKK",
+  PL: "PLN", CZ: "CZK", HU: "HUF", RO: "RON", UA: "UAH",
+};
+
+/** Derive currency generically from browser locale via Intl.Locale region; fallback to USD. */
+export function detectCurrencyFromLocale(localeTag: string | null | undefined): string {
+  try {
+    const tag = (localeTag || "en-US").trim();
+    const cuMatch = tag.match(/-u-(?:[a-z0-9-]+-)*cu-([a-z]{3})(?:-|$)/i);
+    if (cuMatch) return cuMatch[1].toUpperCase();
+    const region = new Intl.Locale(tag).maximize().region;
+    return (region && REGION_TO_CURRENCY[region]) || "USD";
+  } catch {
+    return "USD";
+  }
+}
 
 export function formatFiat(amount: number, currency: string): string {
   const code = currency.trim().toUpperCase();

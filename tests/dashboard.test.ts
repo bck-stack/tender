@@ -86,7 +86,9 @@ describe("Seller dashboard and receipts", () => {
     const app = createTenderApp({ store: new MemoryInvoiceStore(), fetchFn });
 
     const homeHtml = await (await app(new Request("http://localhost/"), {})).text();
-    expect(homeHtml).toContain("Get paid in crypto, receive dollars.");
+    const taglineMatches = homeHtml.match(/Get paid in crypto, receive dollars\./g) ?? [];
+    expect(taglineMatches.length).toBe(1);
+    expect(homeHtml).toContain("Intl.Locale");
     expect(homeHtml).toContain("USDC is a digital dollar: 1 USDC ≈ $1. You'll receive exactly the amount you ask for.");
     expect(homeHtml).toContain('list="currency-list"');
     expect(homeHtml).toContain("Share to WhatsApp");
