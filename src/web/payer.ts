@@ -1,5 +1,5 @@
 import type { InvoiceRecord } from "../invoices/store.js";
-import { formatFiat, formatSettlement } from "../pricing/format.js";
+import { formatFiat, formatPricedUtc, formatSettlement } from "../pricing/format.js";
 import { TENDER_SHARED_CSS } from "./seller.js";
 
 function esc(raw: string): string {
@@ -43,7 +43,7 @@ export function renderPayerPage(inv: InvoiceRecord): string {
           Seller receives: <strong>${esc(settleDisplay)}</strong> (≈ ${esc(fiatDisplay)})
         </p>
         <p class="hint" style="margin:0;">Recipient: <span class="mono">${esc(inv.sellerAddress)}</span></p>
-        <p class="hint" style="margin:4px 0 0;">Data by CoinGecko API (${esc(inv.priceFetchedAt)})</p>
+        <p class="hint" style="margin:4px 0 0;">${esc(formatPricedUtc(inv.priceFetchedAt))} · Data by CoinGecko API</p>
       </section>
 
       ${

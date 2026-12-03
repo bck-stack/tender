@@ -204,6 +204,13 @@ export function renderSellerPage(): string {
       return String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
     }
 
+    function formatPricedUtc(iso) {
+      const ms = Date.parse(String(iso || ""));
+      if (!Number.isFinite(ms)) return "Priced recently";
+      const d = new Date(ms);
+      return "Priced " + String(d.getUTCHours()).padStart(2, "0") + ":" + String(d.getUTCMinutes()).padStart(2, "0") + " UTC";
+    }
+
     document.getElementById("invoice-form").addEventListener("submit", async (e) => {
       e.preventDefault();
       statusArea.innerHTML = '<div class="notice">Pricing invoice with live CoinGecko data...</div>';
@@ -244,7 +251,7 @@ export function renderSellerPage(): string {
           '<div class="card" id="seller-live-status">' +
             '<h2 style="margin-top:0;">Ready to share</h2>' +
             '<p class="mono"><strong>' + esc(fiatStr) + '</strong> = <strong>' + esc(settleStr) + '</strong> (' + esc(inv.description) + ')</p>' +
-            '<p class="hint">Data by CoinGecko API (' + esc(inv.priceFetchedAt) + ')</p>' +
+            '<p class="hint">' + esc(formatPricedUtc(inv.priceFetchedAt)) + ' · Data by CoinGecko API</p>' +
             '<div style="margin:14px 0;"><img src="' + esc(links.qrSvgUrl) + '" alt="Payment QR code" width="220" height="220" style="border:1px solid var(--border);" /></div>' +
             '<p><strong>Payment link:</strong> <a href="' + esc(links.payUrl) + '">' + esc(links.payUrl) + '</a></p>' +
             '<div class="notice ok" style="margin:10px 0;"><strong>Pay from the timeline (Solana Blink):</strong> Paste <a href="' + esc(links.blinkUrl) + '" target="_blank" rel="noreferrer">this Blink link</a> on X or open in a Blink-enabled wallet (<span class="mono">' + esc(links.actionUrl) + '</span>).</div>' +

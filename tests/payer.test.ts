@@ -47,6 +47,8 @@ describe("Payer UI", () => {
     expect(page.status).toBe(200);
     const html = await page.text();
     expect(html).toContain("Data by CoinGecko API");
+    expect(html).toMatch(/Priced \d{2}:\d{2} UTC · Data by CoinGecko API/);
+    expect(html).not.toMatch(/Data by CoinGecko API \(\d{4}-\d{2}-\d{2}T/);
     expect(html).toContain("Connect Solana wallet");
 
     const tokRes = await app(

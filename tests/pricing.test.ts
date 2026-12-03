@@ -3,7 +3,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { CoinGeckoPricingClient, PricingError } from "../src/coingecko/client.js";
 import { assessPayerToken, convertFiatToSettlement } from "../src/pricing/converter.js";
-import { detectCurrencyFromLocale } from "../src/pricing/format.js";
+import { detectCurrencyFromLocale, formatHumanDateUtc, formatPricedUtc } from "../src/pricing/format.js";
 
 const FIXTURES_DIR = path.resolve(process.cwd(), "fixtures");
 
@@ -120,5 +120,11 @@ describe("Tender Pricing", () => {
     expect(detectCurrencyFromLocale("en-US-u-cu-cad")).toBe("CAD");
     expect(detectCurrencyFromLocale("und-ZZ")).toBe("USD");
     expect(detectCurrencyFromLocale("")).toBe("USD");
+  });
+
+  it("formats CoinGecko pricing timestamps cleanly as Priced HH:MM UTC", () => {
+    expect(formatPricedUtc("2026-12-03T05:57:23.170Z")).toBe("Priced 05:57 UTC");
+    expect(formatPricedUtc(null)).toBe("Priced recently");
+    expect(formatHumanDateUtc("2026-12-03T05:57:23.170Z")).toBe("3 Dec, 05:57 UTC");
   });
 });

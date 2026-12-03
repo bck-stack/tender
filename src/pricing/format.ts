@@ -66,6 +66,28 @@ export function formatSettlement(amount: number, asset: string): string {
   return `${fixed} ${asset.trim().toUpperCase()}`;
 }
 
+const MONTHS_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+export function formatPricedUtc(iso: string | null | undefined): string {
+  if (!iso) return "Priced recently";
+  const ms = Date.parse(iso);
+  if (!Number.isFinite(ms)) return "Priced recently";
+  const d = new Date(ms);
+  const hh = String(d.getUTCHours()).padStart(2, "0");
+  const mm = String(d.getUTCMinutes()).padStart(2, "0");
+  return `Priced ${hh}:${mm} UTC`;
+}
+
+export function formatHumanDateUtc(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const ms = Date.parse(iso);
+  if (!Number.isFinite(ms)) return iso;
+  const d = new Date(ms);
+  const hh = String(d.getUTCHours()).padStart(2, "0");
+  const mm = String(d.getUTCMinutes()).padStart(2, "0");
+  return `${d.getUTCDate()} ${MONTHS_SHORT[d.getUTCMonth()]}, ${hh}:${mm} UTC`;
+}
+
 export function formatTokenAmount(amount: number, symbol: string): string {
   const upper = symbol.trim().toUpperCase();
   if (upper === "USDC" || upper === "EURC") {

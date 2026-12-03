@@ -62,6 +62,7 @@ describe("Seller dashboard and receipts", () => {
     const dashHtml = await dashRes.text();
     expect(dashHtml).toContain("Brand kit");
     expect(dashHtml).toContain("Data by CoinGecko API");
+    expect(dashHtml).toMatch(/Priced \d{2}:\d{2} UTC/);
 
     const csvRes = await app(new Request(`http://localhost/api/dashboard/export.csv?seller=${seller}`), {});
     expect(csvRes.status).toBe(200);
@@ -73,6 +74,8 @@ describe("Seller dashboard and receipts", () => {
     expect(recRes.status).toBe(200);
     const recHtml = await recRes.text();
     expect(recHtml).toContain("5mockConfirmedSig999");
+    expect(recHtml).toMatch(/Priced \d{2}:\d{2} UTC · Data by CoinGecko API/);
+    expect(recHtml).not.toMatch(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/);
     expect(recHtml).toContain("swapped on Jupiter inside the same transaction; Tender never holds your money");
   });
 
