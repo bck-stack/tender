@@ -30,6 +30,7 @@ import { renderPayerPage } from "./web/payer.js";
 import { renderSellerPage } from "./web/seller.js";
 import { renderPrintableTagPage } from "./web/tag.js";
 import { captureError, reportResponse, sentryOptions } from "./observability.js";
+import { FAVICON_SVG, renderNotFoundPage } from "./web/notFound.js";
 
 export interface Env {
   SENTRY_DSN?: string;
@@ -265,7 +266,7 @@ export function createTenderApp(deps: TenderDeps = {}) {
     const tagMatch = url.pathname.match(/^\/tag\/([A-Za-z0-9_-]+)$/);
     if (request.method === "GET" && tagMatch) {
       const inv = await store.get(tagMatch[1], nowFn());
-      if (!inv) return new Response("Price tag not found.", { status: 404 });
+      if (!inv) return notFound("tag");
       const links = buildInvoiceShareLinks(inv, url.origin);
       return new Response(renderPrintableTagPage(inv, links), {
         status: 200,
@@ -276,7 +277,7 @@ export function createTenderApp(deps: TenderDeps = {}) {
     const receiptMatch = url.pathname.match(/^\/receipt\/([A-Za-z0-9_-]+)$/);
     if (request.method === "GET" && receiptMatch) {
       const inv = await store.get(receiptMatch[1], nowFn());
-      if (!inv) return new Response("Receipt not found.", { status: 404 });
+      if (!inv) return notFound("receipt");
       return new Response(renderReceiptPage(inv), {
         status: 200,
         headers: { "Content-Type": "text/html; charset=utf-8" },
@@ -286,7 +287,7 @@ export function createTenderApp(deps: TenderDeps = {}) {
     const payPageMatch = url.pathname.match(/^\/pay\/([A-Za-z0-9_-]+)$/);
     if (request.method === "GET" && payPageMatch) {
       const inv = await store.get(payPageMatch[1], nowFn());
-      if (!inv) return new Response("Payment link not found.", { status: 404 });
+      if (!inv) return notFound("pay");
       return new Response(renderPayerPage(inv), {
         status: 200,
         headers: { "Content-Type": "text/html; charset=utf-8" },
@@ -618,11 +619,32 @@ export function createTenderApp(deps: TenderDeps = {}) {
       return Response.json({ invoice: inv, links: buildInvoiceShareLinks(inv, url.origin) });
     }
 
-    return new Response("Tender Worker ready", { status: 200 });
+    if (request.method === "GET" && url.pathname === "/favicon.ico") {
+      return new Response(FAVICON_SVG, {
+        status: 200,
+        headers: { "Content-Type": "image/svg+xml", "Cache-Control": "public, max-age=86400" },
+      });
+    }
+
+    if (request.method === "GET" && url.pathname === "/robots.txt") {
+      return new Response("User-agent: *\nDisallow: /pay/\nDisallow: /receipt/\nDisallow: /tag/\n", {
+        status: 200,
+        headers: { "Content-Type": "text/plain; charset=utf-8" },
+      });
+    }
+
+    return notFound("page", { unmatched: true });
   };
 }
 
 const defaultApp = createTenderApp();
+
+/** HTML 404. `unmatched` marks paths no route knows, so error reporting groups them into one issue. */
+function notFound(kind: Parameters<typeof renderNotFoundPage>[0], opts: { unmatched?: boolean } = {}): Response {
+  const headers: Record<string, string> = { "Content-Type": "text/html; charset=utf-8" };
+  if (opts.unmatched) headers["X-Route"] = "unmatched";
+  return new Response(renderNotFoundPage(kind), { status: 404, headers });
+}
 
 export function handleRequest(request: Request, env: Env): Promise<Response> {
   return defaultApp(request, env);
