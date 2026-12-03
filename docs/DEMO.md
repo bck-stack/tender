@@ -7,8 +7,8 @@
 
 ## 0:10 – 0:40 | The Wow Moment (30s)
 1. **Create invoice (`1.95s` system time, ~8–10s interactive):** Open `http://localhost:8787`, enter `120.00`, keep auto-detected `USD` (or pick any CoinGecko currency from searchable `<datalist>`), enter `"Logo design"`, paste/connect your wallet, and click **Create payment link**. Point out `"120.08 USDC"` backed by live CoinGecko data, the `220x220` QR code, **Pay from the timeline (Solana Blink)** callout, **Printable A6 price tag** (`/tag/<id>`), and **Share to WhatsApp / Telegram / X**.
-2. **Pay with BONK:** Open `/pay/<id>` on mobile or desktop, show token checks (`Can pay`, `Not enough`, `Market too thin (you would lose ~9%)`, `Risky token (mint can still be changed)`), select `BONK` -> quote reads `"You pay 4,812,330 BONK (≈ €120.00). Seller receives 130.15 USDC."` with live 30s countdown and CoinGecko 3% price guard.
-3. **Seller sees "Paid €120.00":** Confirm settlement -> live polling flips both the payer view and the seller page immediately to **`Paid €120.00`** without reloading.
+2. **Pay with BONK:** Open `/pay/<id>` on mobile or desktop, show token checks (`Can pay`, `Not enough`, `Market too thin (you would lose ~9%)`, `Risky token (mint can still be changed)`), select `BONK` -> quote reads `"You pay … BONK (≈ $120.00). Seller receives 120.08 USDC."` with live 30s countdown and CoinGecko 3% price guard.
+3. **Seller sees "Paid $120.00":** Confirm settlement -> live polling flips both the payer view and the seller page immediately to **`Paid $120.00`** without reloading.
 
 ## 0:40 – 1:45 | Non-Custodial Single Transaction & Blinks (1m)
 1. Show `scripts/simulate-payment.ts` results (`fixtures/simulations/simulate_summary.json`): Jupiter swaps (`SOL`, `JUP`, `BONK`) + seller ATA creation + SPL transfer + `Memo(tender:<id>)` execute inside one atomic Solana v0 transaction (`swapped on Jupiter inside the same transaction; Tender never holds your money`).

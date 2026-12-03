@@ -21,7 +21,7 @@ Latest verified test output:
 
 ```text
 Test Files  10 passed (10)
-     Tests  89 passed (89)
+     Tests  90 passed (90)
 ```
 
 ## Quick start
