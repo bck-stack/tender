@@ -7,8 +7,8 @@
 ## For the judges
 
 - **3-line summary**: Invoices are priced from CoinGecko Pro into exact USDC/EURC settlement amounts, checked for wallet & pool depth safety, settled in a single Jupiter + ATA + Memo Solana transaction (or Solana Blink), and recorded with historical CoinGecko fiat values for receipts and CSV accounting.
-- **Live app & demo video**: Pending public deploy (`http://localhost:8787` locally); demo script in [`docs/DEMO.md`](docs/DEMO.md); live CoinGecko Pro + mainnet `simulateTransaction` proofs in [`docs/EVIDENCE.md`](docs/EVIDENCE.md).
-- **Try it in 2 minutes (non-dev)**: Start locally (`npm run dev`), open `http://localhost:8787`, pick currency + amount + wallet, click **Create payment link**, then open `/pay/<id>` to see token liquidity classification and quote guardrails.
+- **Live app**: [tender-invoice.vercel.app](https://tender-invoice.vercel.app) (create a link, open it, and press **Preview token liquidity check** to see the payer view with a sample wallet). Demo video: pending final recording ([script](docs/DEMO.md)); live CoinGecko Pro + mainnet `simulateTransaction` proofs in [`docs/EVIDENCE.md`](docs/EVIDENCE.md).
+- **Try it in 2 minutes (non-dev)**: Open the live app, pick currency + amount + your wallet address, click **Create payment link**, then open the link to see which tokens can pay and the live quote guardrails.
 - **Try it in 2 minutes (copy-paste)**:
 
 ```bash
@@ -20,8 +20,8 @@ npm run typecheck && npm test
 Latest verified test output:
 
 ```text
-Test Files  11 passed (11)
-     Tests  93 passed (93)
+Test Files  13 passed (13)
+     Tests  102 passed (102)
 ```
 
 ## Quick start
@@ -33,7 +33,7 @@ npm test
 npm run dev
 ```
 
-Open `http://localhost:8787`, create a payment link, open `/pay/<id>` to preview payer token liquidity checks and quotes, or open `/dashboard` to view payments and export CSV.
+Open `http://localhost:8787`, create a payment link, open `/pay/<id>` to preview payer token liquidity checks and quotes, or open `/dashboard?seller=<your wallet>` to view that wallet's payments and export CSV (the dashboard lists nothing until a wallet address is entered).
 
 ## How Coingecko API is used
 
