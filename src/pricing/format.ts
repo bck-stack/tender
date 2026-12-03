@@ -1,3 +1,4 @@
+import { captureError } from "../observability.js";
 export const CURRENCY_SYMBOLS: Record<string, string> = {
   USD: "$",
   EUR: "€",
@@ -43,7 +44,8 @@ export function detectCurrencyFromLocale(localeTag: string | null | undefined): 
     if (cuMatch) return cuMatch[1].toUpperCase();
     const region = new Intl.Locale(tag).maximize().region;
     return (region && REGION_TO_CURRENCY[region]) || "USD";
-  } catch {
+  } catch (caught) {
+    captureError(caught, "pricing/format.ts:46", "warning");
     return "USD";
   }
 }

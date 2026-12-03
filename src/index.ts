@@ -1,3 +1,4 @@
+import * as Sentry from "@sentry/cloudflare";
 import { z } from "zod";
 import { CoinGeckoPricingClient, PricingError, type CoinGeckoMode } from "./coingecko/client.js";
 import { buildInvoiceShareLinks, renderPaymentQrSvg } from "./invoices/links.js";
@@ -28,8 +29,11 @@ import { filterInvoicesByMonth, invoicesToCsv, renderDashboardPage, renderReceip
 import { renderPayerPage } from "./web/payer.js";
 import { renderSellerPage } from "./web/seller.js";
 import { renderPrintableTagPage } from "./web/tag.js";
+import { captureError, reportResponse, sentryOptions } from "./observability.js";
 
 export interface Env {
+  SENTRY_DSN?: string;
+  SENTRY_ENVIRONMENT?: string;
   TENDER_DB?: D1Database;
   COINGECKO_API_KEY?: string;
   COINGECKO_API_MODE?: string;
@@ -174,6 +178,7 @@ export function createTenderApp(deps: TenderDeps = {}) {
             { headers: ACTIONS_CORS_HEADERS }
           );
         } catch (err) {
+          captureError(err, "index.ts:176", "warning");
           return Response.json(
             { message: err instanceof Error ? err.message : "Unable to build Blink transaction." },
             { status: 400, headers: ACTIONS_CORS_HEADERS }
@@ -199,7 +204,8 @@ export function createTenderApp(deps: TenderDeps = {}) {
         });
         const supported = await cgClient.getSupportedVsCurrencies();
         return Response.json({ currencies: supported.value.map((c) => c.toUpperCase()) });
-      } catch {
+      } catch (caught) {
+        captureError(caught, "index.ts:202", "warning");
         return Response.json({
           currencies: ["USD", "EUR", "GBP", "CAD", "AUD", "MYR", "NGN", "PHP", "JPY", "CHF", "SGD", "BRL", "INR"],
         });
@@ -351,7 +357,8 @@ export function createTenderApp(deps: TenderDeps = {}) {
                   ? "Risky token (mint can still be changed) — swap may fail or lose value."
                   : item.statusMessage,
           });
-        } catch {
+        } catch (caught) {
+          captureError(caught, "index.ts:354", "warning");
           continue;
         }
       }
@@ -417,6 +424,7 @@ export function createTenderApp(deps: TenderDeps = {}) {
           { status: 201 }
         );
       } catch (err) {
+        captureError(err, "index.ts:419", "warning");
         if (err instanceof PricingError) {
           return Response.json({ error: err.message, code: err.code }, { status: 400 });
         }
@@ -462,6 +470,7 @@ export function createTenderApp(deps: TenderDeps = {}) {
         quoteCache.set(quote.quoteId, quote);
         return Response.json({ quote });
       } catch (err) {
+        captureError(err, "index.ts:464", "warning");
         if (err instanceof SettlementError || err instanceof PricingError) {
           return Response.json({ error: err.message, code: err.code }, { status: 400 });
         }
@@ -505,6 +514,7 @@ export function createTenderApp(deps: TenderDeps = {}) {
         });
         return Response.json(built);
       } catch (err) {
+        captureError(err, "index.ts:507", "warning");
         if (err instanceof SettlementError) {
           return Response.json({ error: err.message, code: err.code }, { status: 400 });
         }
@@ -553,7 +563,8 @@ export function createTenderApp(deps: TenderDeps = {}) {
         if (histRate && Number.isFinite(histRate)) {
           historicalFiatValue = Number((inv.settlementAmount * histRate).toFixed(2));
         }
-      } catch {
+      } catch (caught) {
+        captureError(caught, "index.ts:556", "warning");
         // Fallback to invoice fiat amount if historical lookup unavailable
       }
 
@@ -617,8 +628,8 @@ export function handleRequest(request: Request, env: Env): Promise<Response> {
   return defaultApp(request, env);
 }
 
-export default {
-  fetch(request: Request, env: Env): Promise<Response> {
-    return handleRequest(request, env);
+export default Sentry.withSentry((env: Env) => sentryOptions(env, "tender@0.1.0"), {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    return reportResponse(request, await handleRequest(request, env));
   },
-};
+} satisfies ExportedHandler<Env>);

@@ -1,3 +1,4 @@
+import { captureError } from "../observability.js";
 export type CoinGeckoMode = "pro" | "public";
 
 export interface FetchedData<T> {
@@ -91,6 +92,7 @@ export class CoinGeckoPricingClient {
           mode,
         };
       } catch (err) {
+        captureError(err, "coingecko/client.ts:93", "warning");
         if (err instanceof PricingError && !err.message.includes("429") && !err.message.includes("5")) {
           throw err;
         }

@@ -9,6 +9,7 @@ import {
 import { CoinGeckoPricingClient } from "../coingecko/client.js";
 import type { InvoiceRecord } from "../invoices/store.js";
 import { assessPayerToken, SETTLEMENT_MINTS } from "../pricing/converter.js";
+import { captureError } from "../observability.js";
 
 export const TOKEN_PROGRAM_ID = new PublicKey(
   "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
@@ -523,7 +524,8 @@ export async function confirmPaymentOnRpc(params: {
       confirmed: st.confirmationStatus === "confirmed" || st.confirmationStatus === "finalized",
       slot: st.slot,
     };
-  } catch {
+  } catch (caught) {
+    captureError(caught, "solana/settlement.ts:526", "warning");
     return { confirmed: false };
   }
 }

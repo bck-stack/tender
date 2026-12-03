@@ -1,5 +1,6 @@
 import { PublicKey } from "@solana/web3.js";
 import type { SettlementAsset } from "../pricing/converter.js";
+import { captureError } from "../observability.js";
 
 export type InvoiceStatus = "pending" | "paid" | "expired";
 
@@ -29,7 +30,8 @@ export function isValidSolanaAddress(address: string): boolean {
   try {
     new PublicKey(address.trim());
     return true;
-  } catch {
+  } catch (caught) {
+    captureError(caught, "invoices/store.ts:32", "warning");
     return false;
   }
 }
@@ -62,7 +64,8 @@ export async function validateSellerWalletAddress(
   let pk: PublicKey;
   try {
     pk = new PublicKey(clean);
-  } catch {
+  } catch (caught) {
+    captureError(caught, "invoices/store.ts:65", "warning");
     return { ok: false, error: "Invalid Solana wallet address." };
   }
 
@@ -115,7 +118,8 @@ export async function validateSellerWalletAddress(
           }
         }
       }
-    } catch {
+    } catch (caught) {
+      captureError(caught, "invoices/store.ts:118", "warning");
       // Fall back to offline curve + denylist validation if RPC is unreachable
     }
   }
