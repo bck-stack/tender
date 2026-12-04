@@ -51,6 +51,11 @@ Every price display carries the `Data by CoinGecko API` attribution.
 3. **Solana Actions & Blinks (`src/solana/actions.ts`)**: exposes `/actions.json` and `/api/actions/pay/<id>` (`GET` metadata + `POST` transaction) so a payment link can be opened as a Blink by Blink-aware wallets and clients (**Pay from the timeline**). Endpoints follow Actions v2.2 (`X-Action-Version: 2.2`, `X-Blockchain-Ids: solana:5eykt4…`, open CORS). Every invoice also has a plain payment page (`/pay/<id>`) that works in any browser with Phantom, Solflare or Backpack.
 4. **Tax-ready CSV & Printable A6 Price Tags (`src/web/dashboard.ts`, `src/web/tag.ts`)**: filter by month (`?month=YYYY-MM`) with one-click **Download this month** export recording CoinGecko payment-time fiat value + Solana tx signature, and print countertop QR price tags at `/tag/<id>` (`@page { size: A6 portrait; }`) that re-quote live on scan.
 
+## First Real Customer Payment
+
+- Status: pending — the first real payment between two people will be made after the public deployment.
+- Once live, paste the deployed X Blink post URL and Solana Explorer receipt link (`/receipt/<id>`) here.
+
 ## Screenshots
 
 - [Seller form (desktop)](docs/screenshots/seller-desktop.png)
