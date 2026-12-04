@@ -4,6 +4,8 @@
  * SOL mint because that is the mint the swap route uses.
  */
 export const WRAPPED_SOL_MINT = "So11111111111111111111111111111111111111112";
+/** SOL a payer keeps on top of the swap amount: temporary wSOL account rent + rent-exempt minimum + fees. */
+export const SOL_PAYMENT_HEADROOM = 0.003;
 const TOKEN_PROGRAMS = [
   "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
   "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",

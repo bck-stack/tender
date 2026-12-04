@@ -27,7 +27,7 @@ import {
 } from "./solana/settlement.js";
 import { filterInvoicesByMonth, invoicesToCsv, renderDashboardPage, renderReceiptPage } from "./web/dashboard.js";
 import { renderPayerPage } from "./web/payer.js";
-import { readWalletBalances, WRAPPED_SOL_MINT } from "./solana/walletBalances.js";
+import { readWalletBalances, SOL_PAYMENT_HEADROOM, WRAPPED_SOL_MINT } from "./solana/walletBalances.js";
 import { renderSellerPage } from "./web/seller.js";
 import { renderPrintableTagPage } from "./web/tag.js";
 import { captureError, reportResponse, sentryOptions } from "./observability.js";
@@ -362,7 +362,11 @@ export function createTenderApp(deps: TenderDeps = {}) {
             fiatLabel: `${inv.fiatAmount} ${inv.fiatCurrency}`,
             maxImpactPct: Number(env.PRICE_GUARD_MAX_GAP_PCT || "3.0"),
           });
-          const hasEnough = b.balanceUi >= item.requiredTokenAmount;
+          // Paying in SOL wraps it into a temporary token account (rent ~0.00204 SOL, returned in
+          // the same transaction) and the wallet must keep its own rent-exempt minimum (~0.00089 SOL),
+          // so a SOL balance only counts once it covers the swap amount plus that headroom.
+          const solHeadroom = b.mint === WRAPPED_SOL_MINT ? SOL_PAYMENT_HEADROOM : 0;
+          const hasEnough = b.balanceUi >= item.requiredTokenAmount + solHeadroom;
           const isRisky = item.securityWarnings.length > 0;
           const eligibility =
             item.status !== "can_pay"
@@ -389,7 +393,9 @@ export function createTenderApp(deps: TenderDeps = {}) {
             statusLabel,
             statusMessage:
               eligibility === "not_enough"
-                ? `Need ${formatTokenAmount(item.requiredTokenAmount, item.symbol)} (you have ${formatTokenAmount(b.balanceUi, item.symbol)}).`
+                ? solHeadroom > 0
+                  ? `Need ${formatTokenAmount(item.requiredTokenAmount + solHeadroom, item.symbol)} including ~${solHeadroom} SOL for network fees and a temporary account (you have ${formatTokenAmount(b.balanceUi, item.symbol)}).`
+                  : `Need ${formatTokenAmount(item.requiredTokenAmount, item.symbol)} (you have ${formatTokenAmount(b.balanceUi, item.symbol)}).`
                 : eligibility === "risky_token"
                   ? "Risky token (mint can still be changed) — swap may fail or lose value."
                   : item.statusMessage,
