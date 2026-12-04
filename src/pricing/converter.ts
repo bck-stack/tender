@@ -152,7 +152,12 @@ export async function assessPayerToken(params: {
       name: attrs.name || "USD Coin",
       decimals: attrs.decimals ?? 6,
       priceUsd,
-      requiredTokenAmount: Number((params.settlementUsdAmount / priceUsd).toFixed(6)),
+      // Paying in the settlement token itself is a direct transfer of exactly the invoice
+      // amount; repricing it at the market rate (USDC at $0.9978) would ask for more.
+      requiredTokenAmount:
+        params.settlementAmount != null
+          ? params.settlementAmount
+          : Number((params.settlementUsdAmount / priceUsd).toFixed(6)),
       totalPoolReserveUsd: Number(attrs.total_reserve_in_usd || 0),
       topPoolReserveUsd: Number(poolsRes.value.data?.[0]?.attributes.reserve_in_usd || 0),
       estimatedImpactPct: 0,
@@ -199,12 +204,7 @@ export async function assessPayerToken(params: {
       : 99;
 
   const thin = effectiveReserve < params.settlementUsdAmount * 10 || estimatedImpactPct > maxImpactPct;
-  // Paying in the settlement token itself is a direct transfer of the invoice amount;
-  // repricing it at the market rate (USDC at $0.9978) would ask for more than the invoice.
-  const requiredTokenAmount =
-    params.mint === targetMint && params.settlementAmount != null
-      ? params.settlementAmount
-      : Number((params.settlementUsdAmount / priceUsd).toFixed(6));
+  const requiredTokenAmount = Number((params.settlementUsdAmount / priceUsd).toFixed(6));
   const fiatStr = params.fiatLabel || `$${params.settlementUsdAmount.toFixed(2)}`;
 
   return {
