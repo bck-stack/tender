@@ -30,3 +30,15 @@ describe("Unknown paths and missing links", () => {
     expect(robots).toContain("Disallow: /pay/");
   });
 });
+
+describe("HEAD requests", () => {
+  it("answers HEAD like GET, without a body", async () => {
+    const app = createTenderApp();
+    const home = await app(new Request("http://localhost/", { method: "HEAD" }), {});
+    expect(home.status).toBe(200);
+    expect(home.headers.get("Content-Type")).toContain("text/html");
+    expect(await home.text()).toBe("");
+    const unknown = await app(new Request("http://localhost/wp-admin", { method: "HEAD" }), {});
+    expect(unknown.status).toBe(404);
+  });
+});
