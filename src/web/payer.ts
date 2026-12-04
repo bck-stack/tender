@@ -83,6 +83,53 @@ export function renderPayerPage(inv: InvoiceRecord): string {
     const previewBtn = document.getElementById("demo-tokens-btn");
     let connectedAddress = null;
     let activeProvider = null;
+
+    // Wallets announce themselves through the Wallet Standard; collect them for signing raw bytes.
+    const standardWallets = [];
+    const registerApi = { register: (...ws) => { standardWallets.push(...ws); return () => {}; } };
+    window.addEventListener("wallet-standard:register-wallet", (e) => { try { e.detail(registerApi); } catch {} });
+    try { window.dispatchEvent(new CustomEvent("wallet-standard:app-ready", { detail: registerApi })); } catch {}
+
+    const B58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+    function base58(bytes) {
+      let digits = [0];
+      for (const byte of bytes) {
+        let carry = byte;
+        for (let i = 0; i < digits.length; i++) { carry += digits[i] << 8; digits[i] = carry % 58; carry = (carry / 58) | 0; }
+        while (carry) { digits.push(carry % 58); carry = (carry / 58) | 0; }
+      }
+      let out = "";
+      for (const byte of bytes) { if (byte === 0) out += "1"; else break; }
+      for (let i = digits.length - 1; i >= 0; i--) out += B58[digits[i]];
+      return out;
+    }
+    function fromBase64(b64) {
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return bytes;
+    }
+
+    /** Asks the connected wallet to sign and send the server-built transaction; returns the signature. */
+    async function signAndSend(transactionBase64) {
+      const bytes = fromBase64(transactionBase64);
+      const wallet = standardWallets.find((w) =>
+        w.features && w.features["solana:signAndSendTransaction"] &&
+        (w.accounts || []).some((a) => a.address === connectedAddress)
+      );
+      if (wallet) {
+        const account = wallet.accounts.find((a) => a.address === connectedAddress);
+        const [result] = await wallet.features["solana:signAndSendTransaction"].signAndSendTransaction({
+          account, transaction: bytes, chain: "solana:mainnet",
+        });
+        return base58(result.signature);
+      }
+      if (activeProvider && typeof activeProvider.request === "function") {
+        const res = await activeProvider.request({ method: "signAndSendTransaction", params: { message: base58(bytes) } });
+        return res && res.signature;
+      }
+      throw new Error("This wallet cannot sign the payment. Try Phantom, Solflare or Backpack.");
+    }
     let quoteTimer = null;
     let pollTimer = null;
 
@@ -225,10 +272,14 @@ export function renderPayerPage(inv: InvoiceRecord): string {
                 statusEl.innerHTML = '<div class="notice error">' + esc(txData.error || "Could not build transaction.") + '</div>';
                 return;
               }
-              statusEl.innerHTML = '<div class="notice">Transaction built (' + esc(txData.memoText) + '). Checking settlement status...</div>';
-              startPaymentPoll(null);
-            } catch {
-              statusEl.innerHTML = '<div class="notice error">Signing cancelled or failed.</div>';
+              statusEl.innerHTML = '<div class="notice">Approve the payment in your wallet...</div>';
+              const signature = await signAndSend(txData.transaction || txData.transactionBase64);
+              if (!signature) throw new Error("The wallet returned no signature.");
+              statusEl.innerHTML = '<div class="notice">Sent (' + esc(String(signature).slice(0, 8)) + '...). Waiting for Solana to confirm...</div>';
+              startPaymentPoll(signature);
+            } catch (err) {
+              const msg = err && err.message ? err.message : "";
+              statusEl.innerHTML = '<div class="notice error">' + (/reject|cancel|denied/i.test(msg) ? "Payment cancelled in the wallet." : "Signing failed: " + esc(msg || "unknown error")) + '</div>';
             } finally {
               payBtn.disabled = false;
             }
