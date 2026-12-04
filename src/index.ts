@@ -27,6 +27,7 @@ import {
 } from "./solana/settlement.js";
 import { filterInvoicesByMonth, invoicesToCsv, renderDashboardPage, renderReceiptPage } from "./web/dashboard.js";
 import { renderPayerPage } from "./web/payer.js";
+import { readWalletBalances, WRAPPED_SOL_MINT } from "./solana/walletBalances.js";
 import { renderSellerPage } from "./web/seller.js";
 import { renderPrintableTagPage } from "./web/tag.js";
 import { captureError, reportResponse, sentryOptions } from "./observability.js";
@@ -314,13 +315,35 @@ export function createTenderApp(deps: TenderDeps = {}) {
         walletAddress?: string | null;
         balances?: Array<{ mint: string; balanceUi: number }> | null;
       };
-      const balances = body.balances && body.balances.length > 0
-        ? body.balances
-        : [
-            { mint: SETTLEMENT_MINTS.USDC.mint, balanceUi: 0 },
-            { mint: "So11111111111111111111111111111111111111112", balanceUi: 0 },
-            { mint: "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN", balanceUi: 0 },
+      let balances: Array<{ mint: string; balanceUi: number }>;
+      let balancesKnown = Boolean(body.balances && body.balances.length > 0);
+      const settlementMintForRead = SETTLEMENT_MINTS[inv.settlementAsset].mint;
+      if (body.balances && body.balances.length > 0) {
+        balances = body.balances;
+      } else if (body.walletAddress && isValidSolanaAddress(body.walletAddress)) {
+        try {
+          // The connected wallet's real holdings, so the page never shows a made-up zero.
+          balances = await readWalletBalances({
+            rpcUrl: env.SOLANA_RPC_URL || "https://solana-rpc.publicnode.com",
+            owner: body.walletAddress,
+            alwaysInclude: [settlementMintForRead, WRAPPED_SOL_MINT],
+            fetchFn: deps.fetchFn,
+          });
+          balancesKnown = true;
+        } catch (caught) {
+          captureError(caught, "index.ts:read-wallet-balances", "warning");
+          balances = [
+            { mint: settlementMintForRead, balanceUi: 0 },
+            { mint: WRAPPED_SOL_MINT, balanceUi: 0 },
           ];
+        }
+      } else {
+        balances = [
+          { mint: SETTLEMENT_MINTS.USDC.mint, balanceUi: 0 },
+          { mint: WRAPPED_SOL_MINT, balanceUi: 0 },
+          { mint: "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN", balanceUi: 0 },
+        ];
+      }
       const cgClient = new CoinGeckoPricingClient({
         mode: resolveMode(env),
         apiKey: env.COINGECKO_API_KEY,
@@ -335,6 +358,7 @@ export function createTenderApp(deps: TenderDeps = {}) {
             mint: b.mint,
             settlementUsdAmount: inv.usdAmount,
             settlementMint,
+            settlementAmount: inv.settlementAmount,
             fiatLabel: `${inv.fiatAmount} ${inv.fiatCurrency}`,
             maxImpactPct: Number(env.PRICE_GUARD_MAX_GAP_PCT || "3.0"),
           });
@@ -343,7 +367,7 @@ export function createTenderApp(deps: TenderDeps = {}) {
           const eligibility =
             item.status !== "can_pay"
               ? item.status
-              : body.balances && !hasEnough
+              : balancesKnown && !hasEnough
                 ? "not_enough"
                 : isRisky
                   ? "risky_token"
