@@ -59,7 +59,14 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
 footer { margin-top: 28px; padding-top: 12px; border-top: 1px solid var(--border); font-size: 0.85rem; color: var(--muted); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
 `;
 
-export function renderSellerPage(): string {
+export interface SellerPageOptions {
+  /** Public address of a test seller wallet. When set, "Use a sample wallet" is shown. */
+  sampleSellerAddress?: string;
+}
+
+export function renderSellerPage(opts: SellerPageOptions = {}): string {
+  const sample = (opts.sampleSellerAddress || "").trim();
+  const sampleValid = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(sample);
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -121,6 +128,7 @@ export function renderSellerPage(): string {
               <input id="seller-input" name="sellerAddress" type="text" placeholder="Paste Solana wallet or Connect wallet" required />
               <div class="actions" style="margin-top:8px;">
                 <button id="connect-wallet-btn" type="button" class="secondary">Connect wallet</button>
+                ${sampleValid ? `<button id="sample-wallet-btn" type="button" class="secondary">Just trying it? Use a sample wallet</button>` : ""}
               </div>
             </div>
             <div class="field">
@@ -198,6 +206,13 @@ export function renderSellerPage(): string {
     const statusArea = document.getElementById("status-area");
     const outputArea = document.getElementById("output-area");
     const sellerInput = document.getElementById("seller-input");
+
+    // Lets someone without a Solana wallet try the whole flow. Payments to this
+    // address go to the project's own test wallet.
+    document.getElementById("sample-wallet-btn")?.addEventListener("click", () => {
+      sellerInput.value = ${JSON.stringify(sampleValid ? sample : "")};
+      statusArea.innerHTML = '<div class="notice">Using a sample wallet so you can try the flow. Put your own address here to get paid.</div>';
+    });
 
     document.getElementById("connect-wallet-btn").addEventListener("click", async () => {
       const provider = window.solana || window.phantom?.solana || window.solflare || window.backpack;

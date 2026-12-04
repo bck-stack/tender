@@ -39,6 +39,8 @@ export interface Env {
   COINGECKO_API_KEY?: string;
   COINGECKO_API_MODE?: string;
   SOLANA_RPC_URL?: string;
+  /** Public address of the test seller wallet offered as "Use a sample wallet". */
+  SAMPLE_SELLER_ADDRESS?: string;
   SOLANA_DEVNET_RPC_URL?: string;
   JUPITER_API_BASE?: string;
   PRICE_GUARD_MAX_GAP_PCT?: string;
@@ -219,7 +221,7 @@ export function createTenderApp(deps: TenderDeps = {}) {
     }
 
     if (request.method === "GET" && url.pathname === "/") {
-      return new Response(renderSellerPage(), {
+      return new Response(renderSellerPage({ sampleSellerAddress: env.SAMPLE_SELLER_ADDRESS }), {
         status: 200,
         headers: { "Content-Type": "text/html; charset=utf-8" },
       });

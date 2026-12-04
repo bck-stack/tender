@@ -20,8 +20,8 @@ npm run typecheck && npm test
 Latest verified test output:
 
 ```text
-Test Files  13 passed (13)
-     Tests  102 passed (102)
+Test Files  14 passed (14)
+     Tests  104 passed (104)
 ```
 
 ## Quick start
