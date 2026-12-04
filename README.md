@@ -48,13 +48,8 @@ Every price display carries the `Data by CoinGecko API` attribution.
 
 1. **Exact-output single-transaction settlement (`src/solana/settlement.ts`)**: builds a Jupiter `ExactOut` swap (falling back to `ExactIn` with a shown 1.5% buffer when ExactOut is unsupported on a route), creates the seller's USDC/EURC ATA idempotently if needed, transfers to the seller, and attaches a `MemoSq4gq...` instruction (`tender:<invoiceId>`). Direct USDC/EURC payments skip the swap.
 2. **CoinGecko price guard**: blocks any swap quote whose implied rate deviates by more than 3% from CoinGecko's onchain reference price; quotes expire after 30 seconds.
-3. **Solana Actions & Blinks (`src/solana/actions.ts`)**: exposes `/actions.json` and `/api/actions/pay/<id>` (`GET` metadata + `POST` transaction) so a payment link can be opened as a Blink by Blink-aware wallets and clients (**Pay from the timeline**). Endpoints follow Actions v2.2 (`X-Action-Version: 2.2`, `X-Blockchain-Ids: solana:5eykt4…`, open CORS). Unfurling inside X depends on the Dialect Actions registry, and on 5 Dec 2026 Dialect's registry and site were offline (`dial.to` returns `DEPLOYMENT_PAUSED`, `docs.dialect.to` no longer resolves), so no client currently unfurls Blinks on X. The payment link page is the way to pay; the Actions endpoints stay spec-compliant for any client that reads them.
+3. **Solana Actions & Blinks (`src/solana/actions.ts`)**: exposes `/actions.json` and `/api/actions/pay/<id>` (`GET` metadata + `POST` transaction) so a payment link can be opened as a Blink by Blink-aware wallets and clients (**Pay from the timeline**). Endpoints follow Actions v2.2 (`X-Action-Version: 2.2`, `X-Blockchain-Ids: solana:5eykt4…`, open CORS). Every invoice also has a plain payment page (`/pay/<id>`) that works in any browser with Phantom, Solflare or Backpack.
 4. **Tax-ready CSV & Printable A6 Price Tags (`src/web/dashboard.ts`, `src/web/tag.ts`)**: filter by month (`?month=YYYY-MM`) with one-click **Download this month** export recording CoinGecko payment-time fiat value + Solana tx signature, and print countertop QR price tags at `/tag/<id>` (`@page { size: A6 portrait; }`) that re-quote live on scan.
-
-## First Real Customer Payment
-
-- Status: pending — the first real payment between two people will be made after the public deployment.
-- Once live, paste the deployed X Blink post URL and Solana Explorer receipt link (`/receipt/<id>`) here.
 
 ## Screenshots
 
@@ -71,4 +66,5 @@ Every price display carries the `Data by CoinGecko API` attribution.
 - **No autonomous mainnet spend**: On-chain execution paths are proved with four real Solana mainnet `simulateTransaction` calls (`USDC`, `SOL`, `JUP`, `BONK`) archived in [`fixtures/simulations/simulate_summary.json`](fixtures/simulations/simulate_summary.json); no live broadcast transaction is signed without an explicit human wallet in Phantom/Solflare/Backpack.
 - **Quote expiry (30s)**: Swap quotes expire after 30 seconds (`QUOTE_EXPIRED`) so volatile tokens cannot settle at stale exchange rates.
 - **Liquidity & authority checks**: Tokens with thin pools relative to the invoice size (`reserve < 10x` invoice or modeled impact > `3%`) or active mint/freeze authority trigger explicit warnings rather than blind routing.
-- **Local storage mode**: Runs against Cloudflare D1 in `wrangler dev` / production and falls back cleanly to `MemoryInvoiceStore` inside fast Vitest runs.
+- **Storage**: Cloudflare D1 under `wrangler dev`, Turso (libSQL, same SQL) on the public Vercel deployment, and `MemoryInvoiceStore` in Vitest runs.
+- **Blink previews on X**: X only unfurls Blinks listed in Dialect's Actions registry, which was offline when we checked on 5 Dec 2026; links shared on X open the payment page instead.
