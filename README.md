@@ -53,8 +53,8 @@ Every price display carries the `Data by CoinGecko API` attribution.
 
 ## First Real Customer Payment
 
-- Status: pending — the first real payment between two people will be made after the public deployment.
-- Once live, paste the deployed X Blink post URL and Solana Explorer receipt link (`/receipt/<id>`) here.
+- Paid on Solana mainnet on 4 Dec 2026, 22:55 UTC: a ₱0.50 invoice (priced in Philippine pesos from CoinGecko) settled as 0.007811 USDC in one transaction, signed in Phantom from the live payment page.
+- Transaction: [`32zNRada…YYZynh`](https://solscan.io/tx/32zNRadaJhXYbPv9FA7phEAmyNZdceH5LURbnvsM93NzKrbz7CizdJuRmSq22yQsY7rjcny9Ty3KBgVqV7YYZynh) · Receipt: [tender-invoice.vercel.app/receipt/inv_fde6f11e56](https://tender-invoice.vercel.app/receipt/inv_fde6f11e56)
 
 ## Screenshots
 
