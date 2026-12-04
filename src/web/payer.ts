@@ -14,7 +14,7 @@ function esc(raw: string): string {
 export function renderPayerPage(inv: InvoiceRecord): string {
   const fiatDisplay = formatFiat(inv.fiatAmount, inv.fiatCurrency);
   const settleDisplay = formatSettlement(inv.settlementAmount, inv.settlementAsset);
-  const statusBadge = `<span class="badge badge-${esc(inv.status)}">${esc(inv.status.toUpperCase())}</span>`;
+  const statusBadge = `<span id="status-badge" class="badge badge-${esc(inv.status)}">${esc(inv.status.toUpperCase())}</span>`;
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -137,10 +137,16 @@ export function renderPayerPage(inv: InvoiceRecord): string {
       return String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
     }
 
+    // Cents for normal amounts; sub-cent amounts keep their real digits (0.007811, not 0.01).
+    function fmtStable(n) {
+      const abs = Math.abs(n);
+      return n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: abs > 0 && abs < 0.01 ? 6 : 2 });
+    }
+
     function fmtTokenUi(amt, sym) {
       const n = Number(amt || 0);
       const u = String(sym || "").toUpperCase();
-      if (u === "USDC" || u === "EURC") return n.toFixed(2) + " " + u;
+      if (u === "USDC" || u === "EURC") return fmtStable(n) + " " + u;
       const d = Math.abs(n) >= 1000 ? 0 : Math.abs(n) >= 1 ? 3 : 5;
       return n.toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: d }) + " " + sym;
     }
@@ -148,6 +154,8 @@ export function renderPayerPage(inv: InvoiceRecord): string {
     function showPaidState(receiptUrl) {
       if (quoteTimer) clearInterval(quoteTimer);
       if (pollTimer) clearInterval(pollTimer);
+      const badge = document.getElementById("status-badge");
+      if (badge) { badge.className = "badge badge-paid"; badge.textContent = "PAID"; }
       const card = document.getElementById("checkout-card");
       if (card) {
         card.innerHTML = '<div class="notice ok"><strong>Paid ' + esc(FIAT_DISPLAY) + '</strong> · Your payment landed in the seller\\'s account. <a href="' + esc(receiptUrl) + '">View receipt</a></div>';
@@ -232,7 +240,7 @@ export function renderPayerPage(inv: InvoiceRecord): string {
         const q = data.quote;
         let secondsLeft = 30;
         const payStr = fmtTokenUi(q.inAmountUi, q.payerSymbol);
-        const recStr = Number(q.settlementAmountUi).toFixed(2) + " " + SETTLE_ASSET;
+        const recStr = fmtStable(Number(q.settlementAmountUi)) + " " + SETTLE_ASSET;
         quoteEl.innerHTML =
           '<div class="card" style="margin-bottom:0;">' +
             '<p class="mono" style="font-size:1.08rem;margin-top:0;">You pay <strong>' + esc(payStr) + ' (≈ ' + esc(FIAT_DISPLAY) + ')</strong>. Seller receives <strong>' + esc(recStr) + '</strong>.</p>' +

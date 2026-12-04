@@ -40,6 +40,12 @@ describe("pay page signing", () => {
     expect(js).toContain("startPaymentPoll(signature)");
   });
 
+  it("flips the header badge to PAID when the payment lands", () => {
+    const html = renderPayerPage(invoice);
+    expect(html).toContain('id="status-badge"');
+    expect(script()).toContain('badge.textContent = "PAID"');
+  });
+
   it("encodes signatures and transactions in base58 exactly like bs58", () => {
     const js = script();
     const start = js.indexOf("const B58 =");
