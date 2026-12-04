@@ -115,4 +115,12 @@ describe("Invoices", () => {
     expect(formatFiat(99.5, "USD")).toBe("$99.50");
     expect(formatSettlement(130.15432, "USDC")).toBe("130.15 USDC");
   });
+
+  it("keeps the real digits of sub-cent settlements instead of rounding them to 0.01", () => {
+    // The first mainnet payment (₱0.50) settled 0.007811 USDC; the receipt used to say "0.01 USDC".
+    expect(formatSettlement(0.007811, "USDC")).toBe("0.007811 USDC");
+    expect(formatSettlement(0.0085, "EURC")).toBe("0.0085 EURC");
+    expect(formatSettlement(0.01, "USDC")).toBe("0.01 USDC");
+    expect(formatSettlement(0, "USDC")).toBe("0.00 USDC");
+  });
 });

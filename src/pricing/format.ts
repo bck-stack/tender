@@ -61,9 +61,11 @@ export function formatFiat(amount: number, currency: string): string {
 }
 
 export function formatSettlement(amount: number, asset: string): string {
+  // Sub-cent amounts keep their real digits: a ₱0.50 invoice settles 0.007811 USDC, not "0.01".
+  const abs = Math.abs(amount);
   const fixed = amount.toLocaleString("en-US", {
     minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
+    maximumFractionDigits: abs > 0 && abs < 0.01 ? 6 : 2,
   });
   return `${fixed} ${asset.trim().toUpperCase()}`;
 }
