@@ -176,6 +176,13 @@ export function renderSellerPage(): string {
       }
     }
     curSel.value = detectCurrencyFromBrowser();
+    // Typing a currency replaces the detected one instead of being appended to it
+    // ("USD" + "EUR" used to become "USDEUR").
+    curSel.addEventListener("focus", () => setTimeout(() => curSel.select(), 0));
+    curSel.addEventListener("blur", () => {
+      const code = curSel.value.trim().toUpperCase();
+      curSel.value = code || detectCurrencyFromBrowser();
+    });
     fetch("/api/currencies").then(r => r.ok ? r.json() : null).then(d => {
       if (!d || !Array.isArray(d.currencies) || !curList) return;
       const existing = new Set(Array.from(curList.options).map(o => o.value));
