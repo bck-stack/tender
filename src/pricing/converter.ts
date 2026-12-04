@@ -115,6 +115,8 @@ export async function assessPayerToken(params: {
   mint: string;
   settlementUsdAmount: number;
   settlementMint?: string;
+  /** Exact amount of the settlement token the seller receives; paying in that token needs exactly this. */
+  settlementAmount?: number;
   fiatLabel?: string;
   maxImpactPct?: number;
 }): Promise<TokenLiquidityAssessment> {
@@ -197,7 +199,12 @@ export async function assessPayerToken(params: {
       : 99;
 
   const thin = effectiveReserve < params.settlementUsdAmount * 10 || estimatedImpactPct > maxImpactPct;
-  const requiredTokenAmount = Number((params.settlementUsdAmount / priceUsd).toFixed(6));
+  // Paying in the settlement token itself is a direct transfer of the invoice amount;
+  // repricing it at the market rate (USDC at $0.9978) would ask for more than the invoice.
+  const requiredTokenAmount =
+    params.mint === targetMint && params.settlementAmount != null
+      ? params.settlementAmount
+      : Number((params.settlementUsdAmount / priceUsd).toFixed(6));
   const fiatStr = params.fiatLabel || `$${params.settlementUsdAmount.toFixed(2)}`;
 
   return {
