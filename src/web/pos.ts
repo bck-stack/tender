@@ -18,7 +18,7 @@ function esc(raw: string): string {
 export function scalableSvg(svg: string): string {
   const body = svg.replace(/<\?xml[^>]*\?>\s*/, "");
   if (/viewBox=/.test(body)) return body;
-  const m = /<svg[^>]*width="([\d.]+)"[^>]*height="([\d.]+)"/.exec(body);
+  const m = /<svg[^>]*\swidth="([\d.]+)"[^>]*\sheight="([\d.]+)"/.exec(body);
   if (!m) return body;
   return body.replace("<svg", `<svg viewBox="0 0 ${m[1]} ${m[2]}" preserveAspectRatio="xMidYMid meet"`);
 }
