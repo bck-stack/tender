@@ -29,6 +29,7 @@ import { filterInvoicesByMonth, invoicesToCsv, renderDashboardPage, renderReceip
 import { renderPayerPage } from "./web/payer.js";
 import { readWalletBalances, SOL_PAYMENT_HEADROOM, WRAPPED_SOL_MINT } from "./solana/walletBalances.js";
 import { renderSellerPage } from "./web/seller.js";
+import { renderPosPage } from "./web/pos.js";
 import { renderPrintableTagPage } from "./web/tag.js";
 import { captureError, reportResponse, sentryOptions } from "./observability.js";
 import { FAVICON_SVG, renderNotFoundPage } from "./web/notFound.js";
@@ -282,6 +283,16 @@ export function createTenderApp(deps: TenderDeps = {}) {
       if (!inv) return notFound("tag");
       const links = buildInvoiceShareLinks(inv, url.origin);
       return new Response(renderPrintableTagPage(inv, links), {
+        status: 200,
+        headers: { "Content-Type": "text/html; charset=utf-8" },
+      });
+    }
+
+    const posMatch = url.pathname.match(/^\/pos\/([A-Za-z0-9_-]+)$/);
+    if (request.method === "GET" && posMatch) {
+      const inv = await store.get(posMatch[1], nowFn());
+      if (!inv) return notFound("pay");
+      return new Response(renderPosPage(inv, buildInvoiceShareLinks(inv, url.origin)), {
         status: 200,
         headers: { "Content-Type": "text/html; charset=utf-8" },
       });

@@ -293,6 +293,7 @@ export function renderSellerPage(opts: SellerPageOptions = {}): string {
               '<a class="badge badge-paid" style="padding:10px 14px;text-decoration:none;" href="' + esc(waUrl) + '" target="_blank" rel="noreferrer">Share to WhatsApp</a>' +
               '<a class="badge badge-paid" style="padding:10px 14px;text-decoration:none;" href="' + esc(tgUrl) + '" target="_blank" rel="noreferrer">Telegram</a>' +
               '<a class="badge badge-paid" style="padding:10px 14px;text-decoration:none;" href="' + esc(xUrl) + '" target="_blank" rel="noreferrer">X (Blink)</a>' +
+              '<a class="badge badge-pending" style="padding:10px 14px;text-decoration:none;" href="/pos/' + encodeURIComponent(inv.id) + '" target="_blank" rel="noreferrer">Counter screen</a>' +
               '<a class="badge badge-pending" style="padding:10px 14px;text-decoration:none;" href="/tag/' + encodeURIComponent(inv.id) + '" target="_blank" rel="noreferrer">Printable A6 price tag</a>' +
               '<a href="/dashboard?seller=' + encodeURIComponent(inv.sellerAddress) + '">View in seller dashboard</a>' +
             '</div>' +
