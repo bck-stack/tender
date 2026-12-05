@@ -111,3 +111,17 @@ describe("Card amount", () => {
     expect(cardAmount(4, "USD")).toBe("$4.00");
   });
 });
+
+describe("Counter screen QR", () => {
+  it("scales: the fixed-size QR gets a viewBox and loses the XML prolog", async () => {
+    const { scalableSvg } = await import("../src/web/pos.js");
+    const out = scalableSvg('<?xml version="1.0" standalone="yes"?>\n<svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="220" height="220"><rect/></svg>');
+    expect(out.startsWith("<svg")).toBe(true);
+    expect(out).toContain('viewBox="0 0 220 220"');
+    const store = new MemoryInvoiceStore();
+    await store.create(invoice({ id: "inv_qr1" }));
+    const html = await (await createTenderApp({ store })(new Request("https://tender.example/pos/inv_qr1"), {})).text();
+    expect(html).toContain('viewBox="0 0 220 220"');
+    expect(html).not.toContain("<?xml");
+  });
+});

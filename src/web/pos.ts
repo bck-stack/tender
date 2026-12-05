@@ -12,12 +12,24 @@ function esc(raw: string): string {
 }
 
 /**
+ * The QR library draws a fixed 220x220 SVG with no viewBox, so CSS can enlarge its box but
+ * not its content. Give it a viewBox (and drop the XML prolog) so it fills the counter screen.
+ */
+export function scalableSvg(svg: string): string {
+  const body = svg.replace(/<\?xml[^>]*\?>\s*/, "");
+  if (/viewBox=/.test(body)) return body;
+  const m = /<svg[^>]*width="([\d.]+)"[^>]*height="([\d.]+)"/.exec(body);
+  if (!m) return body;
+  return body.replace("<svg", `<svg viewBox="0 0 ${m[1]} ${m[2]}" preserveAspectRatio="xMidYMid meet"`);
+}
+
+/**
  * Counter screen for a shop: the amount in the local currency and a large QR code facing the
  * customer. It polls the invoice and turns the whole screen green, with a chime, when it is paid.
  */
 export function renderPosPage(inv: InvoiceRecord, links: InvoiceShareLinks): string {
   const fiat = formatFiat(inv.fiatAmount, inv.fiatCurrency);
-  const qrSvg = renderPaymentQrSvg(links.payUrl);
+  const qrSvg = scalableSvg(renderPaymentQrSvg(links.payUrl));
   const initial = inv.status;
   return `<!doctype html>
 <html lang="en">
