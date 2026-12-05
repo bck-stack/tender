@@ -120,6 +120,14 @@ export class CoinGeckoPricingClient {
     return this.request(`/coins/${encodeURIComponent(coinId)}/history?date=${encodeURIComponent(ddMmYyyy)}&localization=false`);
   }
 
+  /**
+   * CoinGecko's aggregated price for a Solana token, across its real markets. Empty ({}) for
+   * tokens CoinGecko does not list yet.
+   */
+  getSolanaTokenPrice(address: string): Promise<FetchedData<Record<string, { usd?: number }>>> {
+    return this.request(`/simple/token_price/solana?contract_addresses=${encodeURIComponent(address)}&vs_currencies=usd`);
+  }
+
   getOnchainToken(address: string): Promise<FetchedData<{
     data: {
       attributes: {

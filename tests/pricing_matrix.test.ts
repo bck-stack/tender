@@ -95,6 +95,24 @@ describe("Sub-cent links", () => {
   });
 });
 
+describe("Reference price for the swap guard", () => {
+  const SOL = "So11111111111111111111111111111111111111112";
+
+  it("uses CoinGecko's aggregated token price, not an on-chain price skewed by spam pools", async () => {
+    // The on-chain fixture says $72.14; CoinGecko's aggregated price for the same mint says $70.00.
+    const client = makeFixtureClient({ "/simple/token_price/solana": { [SOL]: { usd: 70 } } });
+    const res = await assessPayerToken({ client, mint: SOL, settlementUsdAmount: 10 });
+    expect(res.priceUsd).toBe(70);
+    expect(res.sourceUrls.some((u) => u.includes("/simple/token_price/solana"))).toBe(true);
+  });
+
+  it("falls back to the on-chain price for a token CoinGecko does not list", async () => {
+    const client = makeFixtureClient({ "/simple/token_price/solana": {} });
+    const res = await assessPayerToken({ client, mint: SOL, settlementUsdAmount: 10 });
+    expect(res.priceUsd).toBeCloseTo(72.135473063, 6);
+  });
+});
+
 describe("Currency and token display formatters", () => {
   const fiatCases: Array<[number, string, string]> = [
     [120, "EUR", "€120.00"],

@@ -125,14 +125,21 @@ export async function assessPayerToken(params: {
   const maxImpactPct = params.maxImpactPct ?? 3.0;
   const targetMint = params.settlementMint || SETTLEMENT_MINTS.USDC.mint;
 
-  const [tokenRes, poolsRes, infoRes] = await Promise.all([
+  const [tokenRes, poolsRes, infoRes, listedRes] = await Promise.all([
     params.client.getOnchainToken(params.mint),
     params.client.getOnchainTokenPools(params.mint),
     params.client.getOnchainTokenInfo(params.mint).catch(() => null),
+    params.client.getSolanaTokenPrice(params.mint).catch(() => null),
   ]);
 
   const attrs = tokenRes.value.data.attributes;
-  const priceUsd = Number(attrs.price_usd || 0);
+  // Prefer CoinGecko's aggregated market price. The on-chain price is a reserve-weighted mix of
+  // every pool, and spam pools with fake reserves skew it: on 5 Dec "MONERO / SOL" pools claiming
+  // $1.7B put SOL at $55.34 while CoinGecko and the SOL/USDC pool said $53.90 and $53.70, so the
+  // swap price guard refused every SOL payment. Long-tail tokens CoinGecko does not list yet keep
+  // the on-chain price.
+  const listedUsd = Number(listedRes?.value?.[params.mint]?.usd ?? listedRes?.value?.[params.mint.toLowerCase()]?.usd ?? 0);
+  const priceUsd = Number.isFinite(listedUsd) && listedUsd > 0 ? listedUsd : Number(attrs.price_usd || 0);
   if (!Number.isFinite(priceUsd) || priceUsd <= 0) {
     throw new PricingError(`No live USD price available for ${attrs.symbol || params.mint}.`, "NO_POOLS");
   }
@@ -224,7 +231,7 @@ export async function assessPayerToken(params: {
       ? `This token's market is too thin to pay ${fiatStr} without losing about ${Math.max(1, Math.round(estimatedImpactPct))}%. Pick another token.`
       : `Ready to pay (~${estimatedImpactPct}% estimated pool impact).`,
     securityWarnings,
-    sourceUrls: [tokenRes.url, poolsRes.url, ...(infoRes ? [infoRes.url] : [])],
+    sourceUrls: [tokenRes.url, poolsRes.url, ...(infoRes ? [infoRes.url] : []), ...(listedUsd > 0 && listedRes ? [listedRes.url] : [])],
     fetchedAt: tokenRes.fetchedAt,
   };
 }
