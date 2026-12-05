@@ -102,3 +102,12 @@ describe("Link preview card (/pay/:id/card.png)", () => {
     expect(renderPayCardSvg(invoice())).toContain("Pay with any Solana token");
   });
 });
+
+describe("Card amount", () => {
+  it("keeps symbols the card font has and uses the ISO code for the rest", async () => {
+    const { cardAmount } = await import("../src/web/ogCard.js");
+    expect(cardAmount(0.5, "PHP")).toBe("PHP 0.50");
+    expect(cardAmount(18.5, "EUR")).toBe("€18.50");
+    expect(cardAmount(4, "USD")).toBe("$4.00");
+  });
+});

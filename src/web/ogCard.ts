@@ -14,9 +14,25 @@ function clip(text: string, max: number): string {
   return text.length > max ? `${text.slice(0, max - 1)}…` : text;
 }
 
+/**
+ * The bundled Inter font covers $, €, £ and ¥ but not every currency sign (₱ rendered as a
+ * "no glyph" box), so other currencies show their ISO code on the card: "PHP 0.50".
+ */
+export function cardAmount(amount: number, currency: string): string {
+  const withSymbol = formatFiat(amount, currency);
+  if (!/[^ -~€£¥]/.test(withSymbol)) return withSymbol;
+  try {
+    return new Intl.NumberFormat("en-US", { style: "currency", currency, currencyDisplay: "code" })
+      .format(amount)
+      .replace(/ /g, " ");
+  } catch {
+    return `${currency} ${amount}`;
+  }
+}
+
 /** 1200x630 link preview for /pay/:id: what it is for, the amount, and how to pay. */
 export function renderPayCardSvg(inv: InvoiceRecord): string {
-  const fiat = formatFiat(inv.fiatAmount, inv.fiatCurrency);
+  const fiat = cardAmount(inv.fiatAmount, inv.fiatCurrency);
   const paid = inv.status === "paid";
   const expired = inv.status === "expired";
   const amountSize = fiat.length > 12 ? 104 : 136;
