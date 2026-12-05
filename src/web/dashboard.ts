@@ -130,6 +130,8 @@ export function renderDashboardPage(
 <html lang="en">
 <head>
   <meta charset="utf-8" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Seller Dashboard — Tender</title>
   <style>
@@ -212,6 +214,8 @@ export function renderReceiptPage(inv: InvoiceRecord): string {
 <html lang="en">
 <head>
   <meta charset="utf-8" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Receipt ${esc(inv.id)} — Tender</title>
   <style>

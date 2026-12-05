@@ -61,6 +61,8 @@ export function renderPosPage(inv: InvoiceRecord, links: InvoiceShareLinks): str
 <html lang="en">
 <head>
   <meta charset="utf-8" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#f7f6f2" />
   <title>${esc(fiat)} · Tender counter</title>

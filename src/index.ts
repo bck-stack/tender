@@ -689,7 +689,15 @@ export function createTenderApp(deps: TenderDeps = {}) {
       return Response.json({ invoice: inv, links: buildInvoiceShareLinks(inv, url.origin) });
     }
 
-    if (request.method === "GET" && url.pathname === "/favicon.ico") {
+    if (request.method === "GET" && (url.pathname === "/favicon.png" || url.pathname === "/apple-touch-icon.png")) {
+      const png = await renderSvgToPng(FAVICON_SVG, url.pathname === "/favicon.png" ? 64 : 180);
+      return new Response(png, {
+        status: 200,
+        headers: { "Content-Type": "image/png", "Cache-Control": "public, max-age=86400" },
+      });
+    }
+
+    if (request.method === "GET" && (url.pathname === "/favicon.ico" || url.pathname === "/favicon.svg")) {
       return new Response(FAVICON_SVG, {
         status: 200,
         headers: { "Content-Type": "image/svg+xml", "Cache-Control": "public, max-age=86400" },
