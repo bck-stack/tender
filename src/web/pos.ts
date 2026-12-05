@@ -12,15 +12,33 @@ function esc(raw: string): string {
 }
 
 /**
- * The QR library draws a fixed 220x220 SVG with no viewBox, so CSS can enlarge its box but
- * not its content. Give it a viewBox (and drop the XML prolog) so it fills the counter screen.
+ * The QR library draws a fixed 220x220 SVG with no viewBox and puts the code in its top-left
+ * corner, so CSS can enlarge the frame but not the code. Give it a viewBox around the dark
+ * modules (with a quiet zone) and drop the XML prolog, so the code fills the counter screen.
  */
 export function scalableSvg(svg: string): string {
-  const body = svg.replace(/<\?xml[^>]*\?>\s*/, "");
+  // Drop the XML prolog and the root tag's fixed size; keep every rect's own size.
+  const body = svg
+    .replace(/<\?xml[^>]*\?>\s*/, "")
+    .replace(/<svg\b[^>]*>/, (tag) => tag.replace(/\s(width|height)="[\d.]+"/g, ""));
   if (/viewBox=/.test(body)) return body;
-  const m = /<svg[^>]*\swidth="([\d.]+)"[^>]*\sheight="([\d.]+)"/.exec(body);
-  if (!m) return body;
-  return body.replace("<svg", `<svg viewBox="0 0 ${m[1]} ${m[2]}" preserveAspectRatio="xMidYMid meet"`);
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const r of body.matchAll(/<rect\s+x="([\d.]+)"\s+y="([\d.]+)"\s+width="([\d.]+)"\s+height="([\d.]+)"([^>]*)>/g)) {
+    if (/fill:#ffffff/i.test(r[5])) continue;
+    const [x, y, w, h] = [Number(r[1]), Number(r[2]), Number(r[3]), Number(r[4])];
+    minX = Math.min(minX, x);
+    minY = Math.min(minY, y);
+    maxX = Math.max(maxX, x + w);
+    maxY = Math.max(maxY, y + h);
+  }
+  if (!Number.isFinite(minX)) return body;
+  const size = Math.max(maxX - minX, maxY - minY);
+  const pad = size * 0.06;
+  const vb = [minX - pad, minY - pad, size + 2 * pad, size + 2 * pad].map((v) => v.toFixed(2)).join(" ");
+  return body.replace("<svg", `<svg viewBox="${vb}" preserveAspectRatio="xMidYMid meet"`);
 }
 
 /**

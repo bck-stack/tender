@@ -115,13 +115,21 @@ describe("Card amount", () => {
 describe("Counter screen QR", () => {
   it("scales: the fixed-size QR gets a viewBox and loses the XML prolog", async () => {
     const { scalableSvg } = await import("../src/web/pos.js");
-    const out = scalableSvg('<?xml version="1.0" standalone="yes"?>\n<svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="220" height="220"><rect/></svg>');
+    // The library's shape: a white background rect, then modules in the top-left part of the canvas.
+    const out = scalableSvg(
+      '<?xml version="1.0" standalone="yes"?>\n<svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="220" height="220">' +
+        '<rect x="0" y="0" width="220" height="220" style="fill:#ffffff;"/>' +
+        '<rect x="10" y="10" width="5" height="5" style="fill:#000000;"/>' +
+        '<rect x="155" y="155" width="5" height="5" style="fill:#000000;"/></svg>'
+    );
     expect(out.startsWith("<svg")).toBe(true);
-    expect(out).toContain('viewBox="0 0 220 220"');
+    // Fits the modules (10..160) plus a 6% quiet zone, not the 220 canvas.
+    expect(out).toContain('viewBox="1.00 1.00 168.00 168.00"');
+    expect(out).not.toMatch(/<svg[^>]*\swidth="220"/);
     const store = new MemoryInvoiceStore();
     await store.create(invoice({ id: "inv_qr1" }));
     const html = await (await createTenderApp({ store })(new Request("https://tender.example/pos/inv_qr1"), {})).text();
-    expect(html).toContain('viewBox="0 0 220 220"');
+    expect(html).toMatch(/<svg viewBox="[\d. ]+" preserveAspectRatio/);
     expect(html).not.toContain("<?xml");
   });
 });
