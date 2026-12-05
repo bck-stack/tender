@@ -81,6 +81,20 @@ describe("Pricing matrix (8 fiat x USDC/EURC)", () => {
   }
 });
 
+describe("Sub-cent links", () => {
+  it("keeps the USD value of a ₱0.50 link unrounded, so the swap price guard compares like with like", async () => {
+    const quote = await convertFiatToSettlement({
+      client: makeFixtureClient(),
+      fiatAmount: 0.5,
+      fiatCurrency: "php",
+      settlementAsset: "USDC",
+      nowMs: RECORDED_NOW,
+    });
+    expect(quote.usdAmount).toBeLessThan(0.01);
+    expect(quote.usdAmount / quote.settlementAmount).toBeCloseTo(FIAT_FIXTURE["usd-coin"].usd, 4);
+  });
+});
+
 describe("Currency and token display formatters", () => {
   const fiatCases: Array<[number, string, string]> = [
     [120, "EUR", "€120.00"],

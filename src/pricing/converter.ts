@@ -96,7 +96,9 @@ export async function convertFiatToSettlement(params: {
   }
 
   const settlementAmount = Number((params.fiatAmount / rate).toFixed(6));
-  const usdAmount = Number((settlementAmount * usdRate).toFixed(2));
+  // Not rounded to cents: the swap price guard divides by it, and a ₱0.50 link (0.0078 USD)
+  // stored as 0.01 made every token look 28% off the CoinGecko price.
+  const usdAmount = Number((settlementAmount * usdRate).toFixed(6));
 
   return {
     fiatAmount: params.fiatAmount,
