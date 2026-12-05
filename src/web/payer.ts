@@ -1,6 +1,6 @@
 import type { InvoiceRecord } from "../invoices/store.js";
 import { formatFiat, formatPricedUtc, formatSettlement } from "../pricing/format.js";
-import { TENDER_SHARED_CSS } from "./seller.js";
+import { TENDER_SHARED_CSS, tenderBrandBar } from "./seller.js";
 
 function esc(raw: string): string {
   return raw
@@ -32,45 +32,70 @@ export function renderPayerPage(inv: InvoiceRecord, origin = ""): string {
   <meta name="twitter:image" content="${esc(origin)}/pay/${esc(encodeURIComponent(inv.id))}/card.png" />` : ""}
   <style>
     ${TENDER_SHARED_CSS}
-    .token-item { border: 1px solid var(--border); padding: 12px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
-    .token-item.disabled { opacity: 0.72; background: #faf9f5; }
+    .wrap { max-width: 560px; }
+    .pay-hero { text-align: center; padding-top: clamp(24px, 5vw, 34px); padding-bottom: clamp(22px, 4vw, 30px); }
+    .pay-hero .what { margin: 6px 0 0; color: var(--muted); font-size: 1.05rem; overflow-wrap: anywhere; }
+    .pay-hero h1 { margin: 14px 0 0; font-size: clamp(2.6rem, 11vw, 3.6rem); font-weight: 800; letter-spacing: -0.035em; font-variant-numeric: tabular-nums; }
+    .pay-hero h1 .pre { display: block; font-size: 0.95rem; font-weight: 600; letter-spacing: 0; color: var(--muted); margin-bottom: 2px; }
+    .facts { margin: 20px 0 0; border-top: 1px solid var(--border); padding-top: 14px; display: grid; gap: 8px; text-align: left; }
+    .facts div { display: flex; justify-content: space-between; gap: 16px; font-size: 0.92rem; }
+    .facts dt { color: var(--muted); }
+    .facts dd { margin: 0; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; min-width: 0; overflow-wrap: anywhere; }
+    .facts dd.addr { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-weight: 500; font-size: 0.85rem; }
+    .priced { margin: 12px 0 0; font-size: 0.8rem; color: var(--muted); text-align: center; }
+    .checkout h2 { margin: 0; font-size: 1.1rem; }
+    .checkout .lead { margin: 6px 0 0; color: var(--muted); font-size: 0.95rem; }
+    .checkout .actions { flex-direction: column; align-items: stretch; }
+    .checkout .actions button { width: 100%; }
+    .linkish { background: none; border: none; color: var(--brand); padding: 6px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+    .linkish:hover { background: none; color: var(--brand-hover); }
+    .token-item { border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; background: #fff; }
+    .token-item .tok { display: flex; gap: 12px; align-items: center; min-width: 0; flex: 1 1 220px; }
+    .token-item .avatar { flex: none; width: 38px; height: 38px; border-radius: 50%; background: var(--brand-soft); color: var(--brand); display: grid; place-items: center; font-weight: 800; font-size: 0.8rem; }
+    .token-item.disabled { background: #faf9f5; }
+    .token-item.disabled .avatar { background: #eeece6; color: #8a9097; }
+    .token-item .hint { margin-top: 2px; }
+    .quote { border: 1px solid #bfdcd2; background: var(--brand-soft); border-radius: 14px; padding: 16px; }
+    .quote .you-pay { margin: 0; font-size: 1.15rem; }
+    .quote .actions { flex-direction: row; }
+    .quote .actions button { width: auto; flex: 1 1 auto; }
+    .paid-card { text-align: center; }
+    .paid-card .tick { width: 64px; height: 64px; border-radius: 50%; background: var(--brand); color: #fff; display: grid; place-items: center; margin: 0 auto 10px; }
   </style>
 </head>
 <body>
   <div class="wrap">
-    <header>
-      <div>
-        <h1>Pay ${esc(fiatDisplay)}</h1>
-        <p class="sub">${esc(inv.description)} ${statusBadge}</p>
-      </div>
-      <a href="/">Create a link</a>
-    </header>
-
+    ${tenderBrandBar()}
     <main>
-      <section class="card">
-        <p class="mono" style="font-size:1.1rem;margin:0 0 6px;">
-          Seller receives: <strong>${esc(settleDisplay)}</strong> (≈ ${esc(fiatDisplay)})
-        </p>
-        <p class="hint" style="margin:0;">Recipient: <span class="mono">${esc(inv.sellerAddress)}</span></p>
-        <p class="hint" style="margin:4px 0 0;">${esc(formatPricedUtc(inv.priceFetchedAt))} · Data by CoinGecko API</p>
+      <section class="card pay-hero">
+        ${statusBadge}
+        <h1><span class="pre">${inv.status === "paid" ? "Paid" : "Pay"}</span>${esc(fiatDisplay)}</h1>
+        ${inv.description ? `<p class="what">${esc(inv.description)}</p>` : ""}
+        <dl class="facts">
+          <div><dt>Seller receives</dt><dd>${esc(settleDisplay)}</dd></div>
+          <div><dt>Pay with</dt><dd>Any liquid Solana token</dd></div>
+          <div><dt>To</dt><dd class="addr" title="${esc(inv.sellerAddress)}">${esc(inv.sellerAddress)}</dd></div>
+        </dl>
+        <p class="priced">${esc(formatPricedUtc(inv.priceFetchedAt))} · Data by CoinGecko API</p>
       </section>
 
       ${
         inv.status === "paid"
-          ? `<section class="card" id="paid-banner"><div class="notice ok"><strong>Paid ${esc(fiatDisplay)}</strong> · Receipt: <a href="/receipt/${esc(inv.id)}">/receipt/${esc(inv.id)}</a></div></section>`
+          ? `<section class="card paid-card" id="paid-banner"><div class="tick" aria-hidden="true"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div><h2 style="margin:0;">Paid ${esc(fiatDisplay)}</h2><p class="hint">The payment landed in the seller's wallet.</p><a class="button" href="/receipt/${esc(inv.id)}">View receipt</a></section>`
           : inv.status === "expired"
-            ? `<section class="card"><div class="notice error">This payment link has expired. Ask the seller for a new link.</div></section>`
-            : `<section class="card" id="checkout-card" aria-label="Connect wallet and select token">
+            ? `<section class="card"><div class="notice error" style="margin:0;">This payment link has expired. Ask the seller for a new link.</div></section>`
+            : `<section class="card checkout" id="checkout-card" aria-label="Connect wallet and select token">
                 <div id="wallet-box">
-                  <p style="margin-top:0;">Connect Phantom, Solflare, or Backpack (Wallet Standard) to see which tokens in your wallet can pay ${esc(fiatDisplay)}.</p>
+                  <h2>Pay from your wallet</h2>
+                  <p class="lead">Connect Phantom, Solflare, or Backpack (Wallet Standard) to see which tokens in your wallet can pay ${esc(fiatDisplay)}. Any token is swapped to ${esc(inv.settlementAsset)} inside the same payment.</p>
                   <div class="actions">
-                    <button id="connect-btn" type="button">Connect Solana wallet</button>
-                    <button id="demo-tokens-btn" type="button" class="secondary">Preview token liquidity check</button>
+                    <button id="connect-btn" type="button" class="big">Connect Solana wallet</button>
+                    <button id="demo-tokens-btn" type="button" class="linkish">Preview token liquidity check</button>
                   </div>
                 </div>
                 <div id="payer-status" aria-live="polite" style="margin-top:12px;"></div>
-                <div id="token-list" style="margin-top:14px;"></div>
-                <div id="quote-box" style="margin-top:14px;"></div>
+                <div id="token-list" style="margin-top:6px;"></div>
+                <div id="quote-box" style="margin-top:6px;"></div>
               </section>`
       }
     </main>
@@ -167,7 +192,10 @@ export function renderPayerPage(inv: InvoiceRecord, origin = ""): string {
       if (badge) { badge.className = "badge badge-paid"; badge.textContent = "PAID"; }
       const card = document.getElementById("checkout-card");
       if (card) {
-        card.innerHTML = '<div class="notice ok"><strong>Paid ' + esc(FIAT_DISPLAY) + '</strong> · Your payment landed in the seller\\'s account. <a href="' + esc(receiptUrl) + '">View receipt</a></div>';
+        card.className = "card paid-card";
+        card.innerHTML = '<div class="tick" aria-hidden="true"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>' +
+          '<h2 style="margin:0;">Paid ' + esc(FIAT_DISPLAY) + '</h2><p class="hint">Your payment landed in the seller\\'s wallet.</p>' +
+          '<a class="button" href="' + esc(receiptUrl) + '">View receipt</a>';
       }
     }
 
@@ -212,9 +240,12 @@ export function renderPayerPage(inv: InvoiceRecord, origin = ""): string {
           const label = t.statusLabel || (can ? "Can pay" : t.eligibility === "not_enough" ? "Not enough" : t.eligibility === "risky_token" ? "Risky token (mint can still be changed)" : "Market too thin");
           const valStr = t.balanceUsd != null ? " · ≈ $" + Number(t.balanceUsd).toFixed(2) : "";
           return '<div class="token-item ' + (can ? '' : 'disabled') + '">' +
-            '<div>' +
-              '<strong>' + esc(t.symbol) + '</strong> <span class="mono" style="color:var(--muted)">(' + esc(t.balanceUi == null ? "check" : Number(t.balanceUi).toLocaleString("en-US", { maximumFractionDigits: 6 })) + esc(valStr) + ')</span>' +
-              '<div class="hint">' + esc(t.statusMessage) + '</div>' +
+            '<div class="tok">' +
+              '<span class="avatar" aria-hidden="true">' + esc(String(t.symbol || "?").slice(0, 4)) + '</span>' +
+              '<div style="min-width:0;">' +
+                '<strong>' + esc(t.symbol) + '</strong> <span class="num" style="color:var(--muted);font-size:0.9rem;">' + esc(t.balanceUi == null ? "" : Number(t.balanceUi).toLocaleString("en-US", { maximumFractionDigits: 6 })) + esc(valStr) + '</span>' +
+                '<div class="hint">' + esc(t.statusMessage) + '</div>' +
+              '</div>' +
             '</div>' +
             '<div>' +
               (can
@@ -251,11 +282,12 @@ export function renderPayerPage(inv: InvoiceRecord, origin = ""): string {
         const payStr = fmtTokenUi(q.inAmountUi, q.payerSymbol);
         const recStr = fmtStable(Number(q.settlementAmountUi)) + " " + SETTLE_ASSET;
         quoteEl.innerHTML =
-          '<div class="card" style="margin-bottom:0;">' +
-            '<p class="mono" style="font-size:1.08rem;margin-top:0;">You pay <strong>' + esc(payStr) + ' (≈ ' + esc(FIAT_DISPLAY) + ')</strong>. Seller receives <strong>' + esc(recStr) + '</strong>.</p>' +
+          '<div class="quote">' +
+            '<p class="you-pay num">You pay <strong>' + esc(payStr) + '</strong> (≈ ' + esc(FIAT_DISPLAY) + ')</p>' +
+            '<p class="hint" style="margin-top:4px;">Seller receives <strong class="num">' + esc(recStr) + '</strong></p>' +
             '<p class="hint">Checked against CoinGecko live price (difference: ' + esc(q.priceGapPct) + '% — inside 3% safety guard) and pool liquidity · <span id="q-ttl">30s</span></p>' +
             '<div class="actions">' +
-              '<button type="button" id="sign-pay-btn"' + (connectedAddress ? '' : ' disabled') + '>Sign and pay</button>' +
+              '<button type="button" id="sign-pay-btn" class="big"' + (connectedAddress ? '' : ' disabled') + '>Sign and pay</button>' +
               '<button type="button" id="refresh-quote-btn" class="secondary">Refresh quote</button>' +
             '</div>' +
             (connectedAddress ? '' : '<p class="hint">Connect a Solana wallet above to sign this one-step settlement.</p>') +

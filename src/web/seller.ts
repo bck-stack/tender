@@ -2,62 +2,96 @@ import { CURRENCY_SYMBOLS, REGION_TO_CURRENCY } from "../pricing/format.js";
 
 export const TENDER_SHARED_CSS = `
 :root {
-  --bg: #f7f6f2;
+  --bg: #f6f5f1;
   --surface: #ffffff;
   --ink: #161a1d;
-  --muted: #555e67;
-  --border: #d7d3c8;
+  --muted: #59626b;
+  --border: #e4e0d6;
+  --field: #cdc8bd;
   --brand: #114b3c;
+  --brand-hover: #0c3a2e;
   --brand-soft: #e7f3ef;
-  --warn-bg: #fef6e0;
+  --warn-bg: #fdf1dc;
   --warn-fg: #8a5300;
   --err-bg: #fdecec;
   --err-fg: #b42318;
+  --radius: 16px;
+  --shadow: 0 1px 2px rgba(22,26,29,0.05), 0 8px 28px rgba(22,26,29,0.06);
 }
 * { box-sizing: border-box; }
 body {
   margin: 0; background: var(--bg); color: var(--ink);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  line-height: 1.5;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  line-height: 1.55; -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
 }
-a { color: var(--brand); }
+a { color: var(--brand); text-underline-offset: 3px; }
 a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible {
-  outline: 3px solid var(--brand); outline-offset: 2px;
+  outline: 3px solid rgba(17,75,60,0.35); outline-offset: 2px;
 }
-.wrap { max-width: 820px; margin: 0 auto; padding: 24px 16px 56px; }
-header { border-bottom: 2px solid var(--ink); padding-bottom: 12px; margin-bottom: 22px; display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 10px; }
-h1 { font-size: 1.5rem; margin: 0; letter-spacing: -0.02em; }
-.sub { margin: 4px 0 0; color: var(--muted); font-size: 0.94rem; }
-.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; word-break: break-word; }
+.wrap { max-width: 820px; margin: 0 auto; padding: 20px 20px 56px; }
+.brandbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 28px; }
+.brandbar .brand { display: inline-flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; font-weight: 800; font-size: 1.1rem; letter-spacing: -0.01em; }
+.brandbar .mark { width: 30px; height: 30px; border-radius: 8px; background: var(--brand); color: #fff; display: grid; place-items: center; font-size: 0.95rem; }
+.brandbar nav { display: flex; gap: 6px; flex-wrap: wrap; }
+.brandbar nav a { color: var(--muted); text-decoration: none; font-size: 0.92rem; font-weight: 600; padding: 6px 12px; border-radius: 999px; }
+.brandbar nav a:hover { background: #ece9e1; color: var(--ink); }
+header { padding-bottom: 4px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 10px; }
+header > a, header nav { font-size: 0.92rem; }
+h1 { font-size: clamp(1.6rem, 4vw, 2.1rem); line-height: 1.15; margin: 0; letter-spacing: -0.025em; }
+h2 { letter-spacing: -0.01em; }
+.sub { margin: 6px 0 0; color: var(--muted); font-size: 1rem; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.92em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; word-break: break-word; }
+.num { font-variant-numeric: tabular-nums; }
 code { overflow-wrap: anywhere; word-break: break-word; }
-.card { background: var(--surface); border: 1px solid var(--border); padding: 18px; margin-bottom: 18px; }
-.field { margin-bottom: 14px; }
-label { display: block; font-weight: 600; margin-bottom: 6px; }
-.hint { font-size: 0.85rem; color: var(--muted); margin-top: 4px; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); padding: clamp(18px, 3vw, 26px); margin-bottom: 18px; }
+.field { margin-bottom: 16px; }
+label { display: block; font-weight: 600; font-size: 0.94rem; margin-bottom: 6px; }
+.hint { font-size: 0.86rem; color: var(--muted); margin-top: 6px; }
 input, select {
-  width: 100%; padding: 10px 12px; font: inherit;
-  border: 1px solid #9aa1ac; background: #fff; color: var(--ink);
+  width: 100%; padding: 11px 13px; font: inherit;
+  border: 1px solid var(--field); border-radius: 10px; background: #fff; color: var(--ink);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
-.row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+input:focus, select:focus { border-color: var(--brand); box-shadow: 0 0 0 3px rgba(17,75,60,0.15); outline: none; }
+.row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 @media (max-width: 600px) { .row { grid-template-columns: 1fr; } }
-.actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 14px; }
-button {
-  background: var(--brand); color: #fff; border: 1px solid var(--brand);
-  padding: 10px 16px; font: inherit; font-weight: 600; cursor: pointer;
+.actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 16px; }
+button, .button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  background: var(--brand); color: #fff; border: 1px solid var(--brand); border-radius: 12px;
+  padding: 11px 18px; font: inherit; font-weight: 650; cursor: pointer; text-decoration: none;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.05s ease;
 }
-button.secondary { background: #fff; color: var(--ink); border-color: #9aa1ac; }
-button:disabled { opacity: 0.55; cursor: not-allowed; }
-.notice { padding: 12px 14px; border: 1px solid var(--border); background: #fff; margin-bottom: 16px; }
-.notice.error { border-color: var(--err-fg); background: var(--err-bg); color: var(--err-fg); }
-.notice.warn { border-color: var(--warn-fg); background: var(--warn-bg); color: var(--warn-fg); }
-.notice.ok { border-color: var(--brand); background: var(--brand-soft); color: var(--brand); }
-.badge { display: inline-block; padding: 2px 8px; font-size: 0.78rem; font-weight: 700; border-radius: 3px; }
+button:hover, .button:hover { background: var(--brand-hover); border-color: var(--brand-hover); }
+button:active { transform: translateY(1px); }
+button.secondary, .button.secondary { background: #fff; color: var(--ink); border-color: var(--field); }
+button.secondary:hover, .button.secondary:hover { background: #f3f1ec; border-color: #b9b3a6; }
+button.big, .button.big { padding: 15px 22px; font-size: 1.05rem; border-radius: 14px; }
+button:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
+.notice { padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; background: #fff; margin-bottom: 14px; }
+.notice.error { border-color: #f3c3be; background: var(--err-bg); color: var(--err-fg); }
+.notice.warn { border-color: #f0d39c; background: var(--warn-bg); color: var(--warn-fg); }
+.notice.ok { border-color: #bfdcd2; background: var(--brand-soft); color: var(--brand); }
+.badge { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.03em; border-radius: 999px; vertical-align: middle; }
+.badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .badge-pending { background: var(--warn-bg); color: var(--warn-fg); }
 .badge-paid { background: var(--brand-soft); color: var(--brand); }
 .badge-expired { background: var(--err-bg); color: var(--err-fg); }
-footer { margin-top: 28px; padding-top: 12px; border-top: 1px solid var(--border); font-size: 0.85rem; color: var(--muted); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+table { border-collapse: collapse; width: 100%; }
+th { text-align: left; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); font-weight: 700; }
+th, td { padding: 10px 8px; border-bottom: 1px solid var(--border); }
+footer { margin-top: 32px; padding-top: 14px; border-top: 1px solid var(--border); font-size: 0.85rem; color: var(--muted); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; }
+footer a { color: var(--muted); }
 `;
+
+/** Brand row shown at the top of every Tender page. */
+export function tenderBrandBar(links: Array<[string, string]> = []): string {
+  const nav = links.map(([href, label]) => `<a href="${href}">${label}</a>`).join("");
+  return `<div class="brandbar"><a class="brand" href="/"><span class="mark" aria-hidden="true">T</span>Tender</a>${
+    nav ? `<nav aria-label="Tender">${nav}</nav>` : ""
+  }</div>`;
+}
 
 export interface SellerPageOptions {
   /** Public address of a test seller wallet. When set, "Use a sample wallet" is shown. */
@@ -73,18 +107,28 @@ export function renderSellerPage(opts: SellerPageOptions = {}): string {
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Tender — Create Payment Link</title>
-  <style>${TENDER_SHARED_CSS}</style>
+  <style>${TENDER_SHARED_CSS}
+    .share-grid { display: grid; grid-template-columns: auto 1fr; gap: 26px; align-items: start; }
+    .share-qr img { display: block; width: 220px; height: 220px; border-radius: 14px; border: 1px solid var(--border); padding: 8px; background: #fff; }
+    .share-main h2 { margin: 10px 0 0; font-size: 1rem; color: var(--muted); font-weight: 600; }
+    .share-amount { margin: 2px 0 0; font-size: 2.2rem; font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+    .linkbox { display: flex; gap: 8px; margin-top: 16px; }
+    .linkbox input { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.86rem; background: #faf9f6; }
+    .linkbox button { flex: none; }
+    .share-to { margin: 16px 0 0; font-size: 0.9rem; color: var(--muted); display: flex; gap: 14px; flex-wrap: wrap; align-items: center; }
+    .share-to a { font-weight: 600; font-size: 0.88rem; text-decoration: none; padding: 7px 12px; border-radius: 999px; background: var(--brand-soft); }
+    .share-to a:hover { background: #d6ebe3; }
+    @media (max-width: 640px) { .share-grid { grid-template-columns: 1fr; justify-items: center; } .share-main { width: 100%; } }
+  </style>
 </head>
 <body>
   <div class="wrap">
+    ${tenderBrandBar([["/dashboard", "Seller dashboard"]])}
     <header>
       <div>
-        <h1>Tender</h1>
-        <p class="sub">Get paid in crypto, receive dollars.</p>
+        <h1>Get paid in crypto, receive dollars.</h1>
+        <p class="sub">Set a price in your own currency and share one link or QR code. Your customer pays with any Solana token; you receive exactly that amount in USDC.</p>
       </div>
-      <nav style="display:flex;gap:14px;font-size:0.94rem;">
-        <a href="/dashboard">Seller dashboard</a>
-      </nav>
     </header>
 
     <main>
@@ -142,7 +186,7 @@ export function renderSellerPage(opts: SellerPageOptions = {}): string {
           </div>
 
           <div class="actions">
-            <button id="create-btn" type="submit">Create payment link</button>
+            <button id="create-btn" type="submit" class="big">Create payment link</button>
           </div>
         </form>
       </section>
@@ -274,29 +318,33 @@ export function renderSellerPage(opts: SellerPageOptions = {}): string {
         const links = data.links;
         const symMap = CURRENCY_SYMBOLS;
         const fiatSym = symMap[inv.fiatCurrency] || (inv.fiatCurrency + " ");
-        const fiatStr = fiatSym + Number(inv.fiatAmount).toFixed(2);
-        const settleStr = Number(inv.settlementAmount).toFixed(2) + " " + inv.settlementAsset;
+        const fiatStr = fiatSym + Number(inv.fiatAmount).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        // Sub-cent settlements keep their digits: a ₱0.50 link settles 0.007811 USDC, not "0.01".
+        const settleAbs = Math.abs(Number(inv.settlementAmount));
+        const settleStr = Number(inv.settlementAmount).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: settleAbs > 0 && settleAbs < 0.01 ? 6 : 2 }) + " " + inv.settlementAsset;
         const waUrl = "https://wa.me/?text=" + encodeURIComponent(links.shareMessage);
         const tgUrl = "https://t.me/share/url?url=" + encodeURIComponent(links.payUrl) + "&text=" + encodeURIComponent(links.shareMessage);
         const xUrl = "https://twitter.com/intent/tweet?text=" + encodeURIComponent(links.shareMessage);
         outputArea.innerHTML =
-          '<div class="card" id="seller-live-status">' +
-            '<h2 style="margin-top:0;">Ready to share</h2>' +
-            '<p class="mono"><strong>' + esc(fiatStr) + '</strong> = <strong>' + esc(settleStr) + '</strong> (' + esc(inv.description) + ')</p>' +
-            '<p class="hint">' + esc(formatPricedUtc(inv.priceFetchedAt)) + ' · Data by CoinGecko API</p>' +
-            '<div style="margin:14px 0;"><img src="' + esc(links.qrSvgUrl) + '" alt="Payment QR code" width="220" height="220" style="border:1px solid var(--border);" /></div>' +
-            '<p><strong>Payment link:</strong> <a href="' + esc(links.payUrl) + '">' + esc(links.payUrl) + '</a></p>' +
-            '<div class="notice ok" style="margin:10px 0;"><strong>Pay from the timeline (Solana Blink):</strong> post the payment link on X: in wallets that show Blinks (Phantom, Backpack) a Pay button appears right in the post. Anyone else can pay with the link itself.</div>' +
-            '<p id="seller-paid-pill" class="notice warn" style="margin:10px 0;">Waiting for payment...</p>' +
-            '<div class="actions">' +
-              '<button type="button" id="copy-link-btn">Copy link</button>' +
-              '<a class="badge badge-paid" style="padding:10px 14px;text-decoration:none;" href="' + esc(waUrl) + '" target="_blank" rel="noreferrer">Share to WhatsApp</a>' +
-              '<a class="badge badge-paid" style="padding:10px 14px;text-decoration:none;" href="' + esc(tgUrl) + '" target="_blank" rel="noreferrer">Telegram</a>' +
-              '<a class="badge badge-paid" style="padding:10px 14px;text-decoration:none;" href="' + esc(xUrl) + '" target="_blank" rel="noreferrer">X (Blink)</a>' +
-              '<a class="badge badge-pending" style="padding:10px 14px;text-decoration:none;" href="/pos/' + encodeURIComponent(inv.id) + '" target="_blank" rel="noreferrer">Counter screen</a>' +
-              '<a class="badge badge-pending" style="padding:10px 14px;text-decoration:none;" href="/tag/' + encodeURIComponent(inv.id) + '" target="_blank" rel="noreferrer">Printable A6 price tag</a>' +
-              '<a href="/dashboard?seller=' + encodeURIComponent(inv.sellerAddress) + '">View in seller dashboard</a>' +
+          '<div class="card share" id="seller-live-status">' +
+            '<div class="share-grid">' +
+              '<div class="share-qr"><img src="' + esc(links.qrSvgUrl) + '" alt="Payment QR code" width="220" height="220" /></div>' +
+              '<div class="share-main">' +
+                '<p id="seller-paid-pill" class="badge badge-pending">Waiting for payment</p>' +
+                '<h2>Ready to share</h2>' +
+                '<p class="share-amount">' + esc(fiatStr) + '</p>' +
+                '<p class="hint" style="margin-top:4px;">' + esc(inv.description) + ' · you receive <strong class="num">' + esc(settleStr) + '</strong></p>' +
+                '<p class="hint" style="margin-top:2px;">' + esc(formatPricedUtc(inv.priceFetchedAt)) + ' · Data by CoinGecko API</p>' +
+                '<div class="linkbox"><input id="pay-link" readonly value="' + esc(links.payUrl) + '" aria-label="Payment link" /><button type="button" id="copy-link-btn">Copy link</button></div>' +
+                '<div class="actions">' +
+                  '<a class="button" href="/pos/' + encodeURIComponent(inv.id) + '" target="_blank" rel="noreferrer">Counter screen</a>' +
+                  '<a class="button secondary" href="/tag/' + encodeURIComponent(inv.id) + '" target="_blank" rel="noreferrer">Printable A6 price tag</a>' +
+                '</div>' +
+                '<p class="share-to"><a href="' + esc(waUrl) + '" target="_blank" rel="noreferrer">Share to WhatsApp</a><a href="' + esc(tgUrl) + '" target="_blank" rel="noreferrer">Telegram</a><a href="' + esc(xUrl) + '" target="_blank" rel="noreferrer">X (Blink)</a></p>' +
+              '</div>' +
             '</div>' +
+            '<div class="notice ok" style="margin:18px 0 0;"><strong>Pay from the timeline (Solana Blink):</strong> post the payment link on X: in wallets that show Blinks (Phantom, Backpack) a Pay button appears right in the post. Anyone else can pay with the link itself.</div>' +
+            '<p style="margin:14px 0 0;"><a href="/dashboard?seller=' + encodeURIComponent(inv.sellerAddress) + '">View in seller dashboard</a></p>' +
           '</div>';
         document.getElementById("copy-link-btn").addEventListener("click", async () => {
           try { await navigator.clipboard.writeText(links.payUrl); document.getElementById("copy-link-btn").textContent = "Copied!"; } catch {}
@@ -309,7 +357,7 @@ export function renderSellerPage(opts: SellerPageOptions = {}): string {
             if (pj.paid) {
               clearInterval(sellerPoll);
               const pill = document.getElementById("seller-paid-pill");
-              if (pill) { pill.className = "notice ok"; pill.textContent = pj.paidLabel || ("Paid " + fiatStr); }
+              if (pill) { pill.className = "badge badge-paid"; pill.textContent = pj.paidLabel || ("Paid " + fiatStr); }
             }
           } catch {}
         }, 3000);

@@ -114,6 +114,7 @@ describe("Currency and token display formatters", () => {
     expect(formatTokenAmount(4812330.44, "BONK")).toBe("4,812,330 BONK");
     expect(formatTokenAmount(22.751376, "JUP")).toBe("22.751 JUP");
     expect(formatTokenAmount(0.074398, "SOL")).toBe("0.0744 SOL");
+    expect(formatTokenAmount(0.0000612345678, "SOL")).toBe("0.00006123 SOL");
   });
 });
 

@@ -1,6 +1,6 @@
 import type { InvoiceRecord } from "../invoices/store.js";
 import { formatFiat, formatHumanDateUtc, formatPricedUtc, formatSettlement, formatTokenAmount } from "../pricing/format.js";
-import { TENDER_SHARED_CSS } from "./seller.js";
+import { TENDER_SHARED_CSS, tenderBrandBar } from "./seller.js";
 
 function esc(raw: string): string {
   return raw
@@ -65,6 +65,25 @@ export function filterInvoicesByMonth(invoices: InvoiceRecord[], month: string):
   });
 }
 
+/** Totals above the table: paid count and what the seller received, per settlement asset. */
+function renderStats(invoices: InvoiceRecord[]): string {
+  const paid = invoices.filter((inv) => inv.status === "paid");
+  const pending = invoices.filter((inv) => inv.status === "pending").length;
+  const received = new Map<string, number>();
+  for (const inv of paid) {
+    received.set(inv.settlementAsset, (received.get(inv.settlementAsset) ?? 0) + inv.settlementAmount);
+  }
+  const receivedText = received.size
+    ? Array.from(received, ([asset, sum]) => formatSettlement(sum, asset)).join(" · ")
+    : "—";
+  return `<div class="stats">
+      <div class="stat"><span>Received</span><strong>${esc(receivedText)}</strong></div>
+      <div class="stat"><span>Paid</span><strong>${paid.length}</strong></div>
+      <div class="stat"><span>Waiting</span><strong>${pending}</strong></div>
+      <div class="stat"><span>Links</span><strong>${invoices.length}</strong></div>
+    </div>`;
+}
+
 export function renderDashboardPage(
   invoices: InvoiceRecord[],
   sellerFilter: string,
@@ -119,29 +138,36 @@ export function renderDashboardPage(
     th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); }
     th { font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.03em; color: var(--muted); }
     .table-wrap { overflow-x: auto; }
+    tbody tr:hover { background: #faf9f6; }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 18px; }
+    .stat { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px; }
+    .stat span { display: block; font-size: 0.8rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; font-weight: 700; }
+    .stat strong { display: block; margin-top: 4px; font-size: 1.45rem; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+    .sub .mono { font-size: 0.86rem; }
   </style>
 </head>
 <body>
-  <div class="wrap" style="max-width:960px;">
+  <div class="wrap" style="max-width:1000px;">
+    ${tenderBrandBar([["/", "New payment link"]])}
     <header>
       <div>
         <h1>Seller dashboard</h1>
-        <p class="sub">${sellerFilter ? `Payment links for ${esc(sellerFilter)}` : "Enter the wallet you get paid to"}</p>
+        <p class="sub">${sellerFilter ? `Payment links for <span class="mono">${esc(sellerFilter)}</span>` : "Enter the wallet you get paid to"}</p>
       </div>
-      <nav style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
-        <a href="/">New payment link</a>
-        ${
-          sellerFilter
-            ? `<a class="badge badge-paid" style="padding:7px 12px;text-decoration:none;" href="${esc(downloadMonthHref)}">Download this month (${esc(activeMonth)})</a>
-        <a class="mono" href="${esc(exportHref)}">Export CSV</a>`
-            : ""
-        }
-      </nav>
+      ${
+        sellerFilter
+          ? `<nav style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+        <a class="button" href="${esc(downloadMonthHref)}">Download this month (${esc(activeMonth)})</a>
+        <a class="button secondary" href="${esc(exportHref)}">Export CSV</a>
+      </nav>`
+          : ""
+      }
     </header>
+    ${sellerFilter && invoices.length ? renderStats(invoices) : ""}
 
     <main>
       <section class="card">
-        <form method="get" action="/dashboard" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px;">
+        <form method="get" action="/dashboard" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px;align-items:stretch;">
           <label for="seller-filter" style="position:absolute;left:-9999px;">Filter by seller Solana address</label>
           <input id="seller-filter" name="seller" type="text" value="${esc(sellerFilter)}" placeholder="Your Solana wallet address" style="flex:1;min-width:200px;" />
           <label for="month-filter" style="position:absolute;left:-9999px;">Filter by month (YYYY-MM)</label>
@@ -188,44 +214,74 @@ export function renderReceiptPage(inv: InvoiceRecord): string {
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Receipt ${esc(inv.id)} — Tender</title>
-  <style>${TENDER_SHARED_CSS}</style>
+  <style>
+    ${TENDER_SHARED_CSS}
+    .wrap { max-width: 600px; }
+    .receipt { padding: 0; overflow: hidden; }
+    .receipt .top { text-align: center; padding: 30px 24px 24px; border-bottom: 1px dashed var(--field); }
+    .receipt .top .tick { width: 52px; height: 52px; border-radius: 50%; background: var(--brand); color: #fff; display: grid; place-items: center; margin: 0 auto 12px; }
+    .receipt .label { margin: 0; color: var(--muted); font-size: 0.95rem; }
+    .receipt .total { margin: 2px 0 0; font-size: clamp(2.4rem, 9vw, 3.2rem); line-height: 1.1; font-weight: 800; letter-spacing: -0.035em; font-variant-numeric: tabular-nums; }
+    .receipt .what { margin: 8px 0 0; font-size: 1.05rem; overflow-wrap: anywhere; }
+    .receipt dl { margin: 0; padding: 8px 24px; }
+    .receipt dl div { display: flex; justify-content: space-between; align-items: baseline; gap: 18px; padding: 11px 0; border-bottom: 1px solid var(--border); }
+    .receipt dl div:last-child { border-bottom: 0; }
+    .receipt dt { color: var(--muted); font-size: 0.92rem; flex: none; }
+    .receipt dd { margin: 0; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; min-width: 0; overflow-wrap: anywhere; }
+    .receipt dd small { display: block; font-weight: 400; color: var(--muted); font-size: 0.8rem; }
+    .receipt dd.addr { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-weight: 500; font-size: 0.84rem; }
+    .receipt .how { margin: 0; padding: 14px 24px 22px; font-size: 0.86rem; color: var(--muted); background: #faf9f6; border-top: 1px solid var(--border); }
+    .receipt .cta { padding: 0 24px 24px; }
+    @media print { .brandbar, footer, .no-print { display: none; } body { background: #fff; } .card { box-shadow: none; } }
+  </style>
 </head>
 <body>
   <div class="wrap">
-    <header>
-      <div>
-        <h1>Payment receipt</h1>
-        <p class="sub mono">${esc(inv.id)}</p>
-      </div>
-      <nav style="display:flex;gap:14px;">
-        <a href="/dashboard">Dashboard</a>
-        <a href="/">Create link</a>
-      </nav>
-    </header>
-
+    ${tenderBrandBar([["/dashboard", "Dashboard"], ["/", "Create link"]])}
     <main>
-      <section class="card">
-        <p><span class="badge badge-${esc(inv.status)}">${esc(inv.status.toUpperCase())}</span></p>
-        <h2 style="margin:8px 0;">${esc(inv.description)}</h2>
-        <p class="mono">Requested: <strong>${esc(formatFiat(inv.fiatAmount, inv.fiatCurrency))}</strong> <span class="hint">(${esc(formatPricedUtc(inv.priceFetchedAt))} · Data by CoinGecko API)</span></p>
-        <p class="mono">Settlement: <strong>${esc(formatSettlement(inv.settlementAmount, inv.settlementAsset))}</strong></p>
-        <p class="mono">Seller: ${esc(inv.sellerAddress)}</p>
-        <div class="notice" style="margin:12px 0;">How settlement works: payer tokens are swapped on Jupiter inside the same transaction; Tender never holds your money.</div>
+      <section class="card receipt" aria-label="Payment receipt">
+        <div class="top">
+          ${
+            inv.status === "paid"
+              ? `<div class="tick" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>`
+              : `<p style="margin:0 0 12px;"><span class="badge badge-${esc(inv.status)}">${esc(inv.status.toUpperCase())}</span></p>`
+          }
+          <h1 class="label">${inv.status === "paid" ? "Payment receipt" : "Payment request"}</h1>
+          <p class="total">${esc(formatFiat(inv.fiatAmount, inv.fiatCurrency))}</p>
+          <p class="what">${esc(inv.description)}</p>
+        </div>
+        <dl>
+          ${
+            inv.status === "paid"
+              ? `<div><dt>Paid at</dt><dd>${esc(formatHumanDateUtc(inv.paidAt))}</dd></div>
+          <div><dt>Paid with</dt><dd>${esc(formatTokenAmount(inv.payerAmount ?? inv.settlementAmount, inv.payerSymbol || inv.settlementAsset))}</dd></div>
+          <div><dt>Seller received</dt><dd>${esc(formatSettlement(inv.settlementAmount, inv.settlementAsset))}</dd></div>
+          <div><dt>Value at payment time</dt><dd>${esc(formatFiat(inv.historicalFiatValue ?? inv.fiatAmount, inv.fiatCurrency))}<small>Data by CoinGecko API</small></dd></div>`
+              : `<div><dt>Seller receives</dt><dd>${esc(formatSettlement(inv.settlementAmount, inv.settlementAsset))}</dd></div>`
+          }
+          <div><dt>Requested</dt><dd>${esc(formatFiat(inv.fiatAmount, inv.fiatCurrency))}<small>${esc(formatPricedUtc(inv.priceFetchedAt))} · Data by CoinGecko API</small></dd></div>
+          <div><dt>Seller</dt><dd class="addr">${esc(inv.sellerAddress)}</dd></div>
+          ${
+            inv.status === "paid"
+              ? `<div><dt>Solana transaction</dt><dd class="addr"><a href="https://explorer.solana.com/tx/${esc(inv.txSignature || "")}" target="_blank" rel="noreferrer">${esc(inv.txSignature || "")}</a></dd></div>`
+              : ""
+          }
+          <div><dt>Receipt number</dt><dd class="addr">${esc(inv.id)}</dd></div>
+        </dl>
         ${
           inv.status === "paid"
-            ? `<hr style="border:0;border-top:1px solid var(--border);margin:14px 0;" />
-               <p class="mono">Paid at: ${esc(formatHumanDateUtc(inv.paidAt))}</p>
-               <p class="mono">Paid with: ${esc(formatTokenAmount(inv.payerAmount ?? inv.settlementAmount, inv.payerSymbol || inv.settlementAsset))}</p>
-               <p class="mono">Historical value at payment time: ${esc(formatFiat(inv.historicalFiatValue ?? inv.fiatAmount, inv.fiatCurrency))} <span class="hint">(Data by CoinGecko API)</span></p>
-               <p class="mono">Solana signature: <a href="https://explorer.solana.com/tx/${esc(inv.txSignature || "")}" target="_blank" rel="noreferrer">${esc(inv.txSignature || "")}</a></p>`
-            : `<p><a href="/pay/${esc(inv.id)}">Open payment link</a></p>`
+            ? `<div class="cta no-print"><button type="button" class="secondary" onclick="window.print()" style="width:100%;">Print or save as PDF</button></div>`
+            : inv.status === "pending"
+              ? `<div class="cta"><a class="button" style="width:100%;" href="/pay/${esc(inv.id)}">Open payment link</a></div>`
+              : ""
         }
+        <p class="how">How settlement works: payer tokens are swapped on Jupiter inside the same transaction; Tender never holds your money.</p>
       </section>
     </main>
 
     <footer>
-      <span>Data by CoinGecko API</span>
-      <span class="mono">Created ${esc(formatHumanDateUtc(inv.createdAt))}</span>
+      <span>Created ${esc(formatHumanDateUtc(inv.createdAt))}</span>
+      <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">Data by CoinGecko API</a>
     </footer>
   </div>
 </body>

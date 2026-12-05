@@ -98,6 +98,10 @@ export function formatTokenAmount(amount: number, symbol: string): string {
     return formatSettlement(amount, upper);
   }
   const abs = Math.abs(amount);
+  // Tiny amounts keep four significant digits: 0.0000612 SOL, not "0.00006".
+  if (abs > 0 && abs < 0.001) {
+    return `${amount.toLocaleString("en-US", { maximumSignificantDigits: 4 })} ${symbol}`;
+  }
   const digits = abs >= 1000 ? 0 : abs >= 1 ? 3 : 5;
   return `${amount.toLocaleString("en-US", {
     minimumFractionDigits: 0,

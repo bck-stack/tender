@@ -1,4 +1,4 @@
-import { TENDER_SHARED_CSS } from "./seller.js";
+import { TENDER_SHARED_CSS, tenderBrandBar } from "./seller.js";
 
 /** Inline icon so browsers do not request /favicon.ico on every page. */
 export const FAVICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#114b3c"/><path d="M16 6v20M21 10.5c-1-1.6-2.9-2.5-5-2.5-2.8 0-5 1.5-5 3.8 0 5.2 10 2.8 10 8.2 0 2.3-2.2 4-5 4-2.3 0-4.3-1-5.3-2.8" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>`;
@@ -24,9 +24,7 @@ export function renderNotFoundPage(kind: keyof typeof WHAT = "page"): string {
 </head>
 <body>
   <div class="wrap">
-    <header>
-      <div><h1><a href="/" style="color:inherit;text-decoration:none;">Tender</a></h1></div>
-    </header>
+    ${tenderBrandBar()}
     <main>
       <section class="card">
         <h2 style="margin-top:0;font-size:1.2rem;">${w.title}</h2>
