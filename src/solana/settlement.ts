@@ -10,6 +10,7 @@ import { CoinGeckoPricingClient } from "../coingecko/client.js";
 import type { InvoiceRecord } from "../invoices/store.js";
 import { assessPayerToken, SETTLEMENT_MINTS } from "../pricing/converter.js";
 import { captureError } from "../observability.js";
+import { fetchRetry } from "../net/fetchRetry.js";
 
 export const TOKEN_PROGRAM_ID = new PublicKey(
   "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
@@ -195,7 +196,23 @@ export async function buildPaymentQuote(params: {
   // Try ExactOut first so seller receives exact settlement amount
   let mode: "exact_out" | "exact_in_buffer" = "exact_out";
   let quoteUrl = `${jupBase}/quote?inputMint=${encodeURIComponent(params.payerMint)}&outputMint=${encodeURIComponent(settlementInfo.mint)}&amount=${outAmountAtomicNum}&swapMode=ExactOut&slippageBps=50`;
-  let res = await fetchFn(quoteUrl, { signal: AbortSignal.timeout(10_000) });
+  const jupiterGet = async (url: string): Promise<Response> => {
+    let r: Response;
+    try {
+      r = await fetchRetry(fetchFn, url, {}, { timeoutMs: 10_000 });
+    } catch (caught) {
+      captureError(caught, "solana/settlement.ts:jupiter-quote", "warning");
+      throw new SettlementError("The swap service is not answering right now. Try again in a moment.", "JUPITER_ERROR");
+    }
+    if (r.status === 429 || r.status >= 500) {
+      throw new SettlementError(
+        `The swap service is busy (HTTP ${r.status}). Try again in a moment.`,
+        "JUPITER_ERROR"
+      );
+    }
+    return r;
+  };
+  let res = await jupiterGet(quoteUrl);
 
   if (!res.ok) {
     // Fallback to ExactIn with 1.5% buffer if ExactOut route is unavailable
@@ -205,7 +222,7 @@ export async function buildPaymentQuote(params: {
       Math.ceil((params.invoice.usdAmount * 1.015 / assessment.priceUsd) * 10 ** assessment.decimals)
     );
     quoteUrl = `${jupBase}/quote?inputMint=${encodeURIComponent(params.payerMint)}&outputMint=${encodeURIComponent(settlementInfo.mint)}&amount=${estInAtomic}&swapMode=ExactIn&slippageBps=50`;
-    res = await fetchFn(quoteUrl, { signal: AbortSignal.timeout(10_000) });
+    res = await jupiterGet(quoteUrl);
     if (!res.ok) {
       throw new SettlementError(
         `No swap route found from ${assessment.symbol} to ${params.invoice.settlementAsset}.`,
@@ -319,7 +336,7 @@ export async function buildSettlementTransaction(params: {
   // Jupiter swap + transfer to seller ATA + memo in one transaction
   const fetchFn = params.fetchFn || ((input, init) => fetch(input, init));
   const jupBase = (params.jupiterBaseUrl || "https://lite-api.jup.ag/swap/v1").replace(/\/$/, "");
-  const swapRes = await fetchFn(`${jupBase}/swap-instructions`, {
+  const swapRes = await fetchRetry(fetchFn, `${jupBase}/swap-instructions`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -327,8 +344,7 @@ export async function buildSettlementTransaction(params: {
       userPublicKey: payer.toBase58(),
       wrapAndUnwrapSol: true,
     }),
-    signal: AbortSignal.timeout(10_000),
-  });
+  }, { timeoutMs: 10_000 });
 
   if (!swapRes.ok) {
     throw new SettlementError("Failed to build Jupiter swap instructions.", "JUPITER_ERROR");
@@ -405,7 +421,7 @@ async function fetchLookupTables(
   addresses: string[],
   fetchFn: typeof fetch
 ): Promise<AddressLookupTableAccount[]> {
-  const res = await fetchFn(rpcUrl, {
+  const res = await fetchRetry(fetchFn, rpcUrl, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -414,8 +430,7 @@ async function fetchLookupTables(
       method: "getMultipleAccounts",
       params: [addresses, { encoding: "base64" }],
     }),
-    signal: AbortSignal.timeout(8_000),
-  });
+  }, { timeoutMs: 8_000 });
   if (!res.ok) return [];
   const json = (await res.json()) as {
     result?: { value?: Array<{ data?: [string, string] } | null> };
@@ -441,7 +456,7 @@ export async function simulateTransactionOnRpc(params: {
   fetchFn?: typeof fetch;
 }): Promise<{ ok: boolean; err: unknown; unitsConsumed: number | null; logs: string[] }> {
   const fetchFn = params.fetchFn || ((input, init) => fetch(input, init));
-  const res = await fetchFn(params.rpcUrl, {
+  const res = await fetchRetry(fetchFn, params.rpcUrl, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -458,8 +473,7 @@ export async function simulateTransactionOnRpc(params: {
         },
       ],
     }),
-    signal: AbortSignal.timeout(12_000),
-  });
+  }, { timeoutMs: 12_000 });
   const json = (await res.json()) as {
     error?: { message?: string };
     result?: { value?: { err: unknown; unitsConsumed?: number; logs?: string[] } };
@@ -501,7 +515,7 @@ export async function confirmPaymentOnRpc(params: {
 }): Promise<{ confirmed: boolean; slot?: number }> {
   const fetchFn = params.fetchFn || ((input, init) => fetch(input, init));
   try {
-    const res = await fetchFn(params.rpcUrl, {
+    const res = await fetchRetry(fetchFn, params.rpcUrl, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -510,8 +524,7 @@ export async function confirmPaymentOnRpc(params: {
         method: "getSignatureStatuses",
         params: [[params.signature], { searchTransactionHistory: true }],
       }),
-      signal: AbortSignal.timeout(8_000),
-    });
+    }, { timeoutMs: 8_000 });
     if (!res.ok) return { confirmed: false };
     const data = (await res.json()) as {
       result?: {

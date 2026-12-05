@@ -93,7 +93,8 @@ export class CoinGeckoPricingClient {
         };
       } catch (err) {
         captureError(err, "coingecko/client.ts:93", "warning");
-        if (err instanceof PricingError && !err.message.includes("429") && !err.message.includes("5")) {
+        // Only a network error, 429 or 5xx is worth another attempt; any other answer is final.
+        if (err instanceof PricingError && !/HTTP (429|5\d\d)\b/.test(err.message)) {
           throw err;
         }
         lastErr = err instanceof Error ? err : new Error(String(err));
