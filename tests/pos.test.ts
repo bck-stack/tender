@@ -73,3 +73,32 @@ describe("Counter screen (/pos/:id)", () => {
     expect(html).toContain("Counter screen");
   });
 });
+
+describe("Link preview card (/pay/:id/card.png)", () => {
+  it("serves a 1200x630 PNG and the pay page points previews at it", async () => {
+    const store = new MemoryInvoiceStore();
+    await store.create(invoice({ id: "inv_og1" }));
+    const app = createTenderApp({ store });
+
+    const png = await app(new Request("https://tender.example/pay/inv_og1/card.png"), {});
+    expect(png.status).toBe(200);
+    expect(png.headers.get("Content-Type")).toBe("image/png");
+    const bytes = new Uint8Array(await png.arrayBuffer());
+    expect(Array.from(bytes.slice(1, 4))).toEqual([0x50, 0x4e, 0x47]);
+    const view = new DataView(bytes.buffer);
+    expect([view.getUint32(16), view.getUint32(20)]).toEqual([1200, 630]);
+
+    const page = await (await app(new Request("https://tender.example/pay/inv_og1"), {})).text();
+    expect(page).toContain('<meta property="og:image" content="https://tender.example/pay/inv_og1/card.png" />');
+    expect(page).toContain('<meta name="twitter:card" content="summary_large_image" />');
+    expect(page).toContain('og:title" content="Pay ₱120.00 · Halo-halo"');
+
+    expect((await app(new Request("https://tender.example/pay/missing/card.png"), {})).status).toBe(404);
+  });
+
+  it("marks a paid invoice as PAID on the card", async () => {
+    const { renderPayCardSvg } = await import("../src/web/ogCard.js");
+    expect(renderPayCardSvg(invoice({ status: "paid" }))).toContain(">PAID<");
+    expect(renderPayCardSvg(invoice())).toContain("Pay with any Solana token");
+  });
+});

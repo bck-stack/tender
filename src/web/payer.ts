@@ -11,7 +11,7 @@ function esc(raw: string): string {
     .replace(/'/g, "&#39;");
 }
 
-export function renderPayerPage(inv: InvoiceRecord): string {
+export function renderPayerPage(inv: InvoiceRecord, origin = ""): string {
   const fiatDisplay = formatFiat(inv.fiatAmount, inv.fiatCurrency);
   const settleDisplay = formatSettlement(inv.settlementAmount, inv.settlementAsset);
   const statusBadge = `<span id="status-badge" class="badge badge-${esc(inv.status)}">${esc(inv.status.toUpperCase())}</span>`;
@@ -21,6 +21,15 @@ export function renderPayerPage(inv: InvoiceRecord): string {
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Pay ${esc(fiatDisplay)} — Tender</title>
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Pay ${esc(fiatDisplay)}${inv.description ? ` · ${esc(inv.description)}` : ""}" />
+  <meta property="og:description" content="Pay with any Solana token. Settles as ${esc(inv.settlementAsset)} to the seller." />
+  ${origin ? `<meta property="og:url" content="${esc(origin)}/pay/${esc(encodeURIComponent(inv.id))}" />
+  <meta property="og:image" content="${esc(origin)}/pay/${esc(encodeURIComponent(inv.id))}/card.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:image" content="${esc(origin)}/pay/${esc(encodeURIComponent(inv.id))}/card.png" />` : ""}
   <style>
     ${TENDER_SHARED_CSS}
     .token-item { border: 1px solid var(--border); padding: 12px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }

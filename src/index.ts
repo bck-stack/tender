@@ -30,6 +30,8 @@ import { renderPayerPage } from "./web/payer.js";
 import { readWalletBalances, SOL_PAYMENT_HEADROOM, WRAPPED_SOL_MINT } from "./solana/walletBalances.js";
 import { renderSellerPage } from "./web/seller.js";
 import { renderPosPage } from "./web/pos.js";
+import { renderSvgToPng } from "./web/cardPng.js";
+import { renderPayCardSvg } from "./web/ogCard.js";
 import { renderPrintableTagPage } from "./web/tag.js";
 import { captureError, reportResponse, sentryOptions } from "./observability.js";
 import { FAVICON_SVG, renderNotFoundPage } from "./web/notFound.js";
@@ -288,6 +290,21 @@ export function createTenderApp(deps: TenderDeps = {}) {
       });
     }
 
+    const cardMatch = url.pathname.match(/^\/pay\/([A-Za-z0-9_-]+)\/card\.png$/);
+    if ((request.method === "GET" || request.method === "HEAD") && cardMatch) {
+      const inv = await store.get(cardMatch[1], nowFn());
+      if (!inv) return new Response("Not found", { status: 404 });
+      const png = await renderSvgToPng(renderPayCardSvg(inv));
+      return new Response(request.method === "HEAD" ? null : Buffer.from(png), {
+        status: 200,
+        headers: {
+          "Content-Type": "image/png",
+          // Short cache: the card turns to PAID when the payment lands.
+          "Cache-Control": "public, max-age=300",
+        },
+      });
+    }
+
     const posMatch = url.pathname.match(/^\/pos\/([A-Za-z0-9_-]+)$/);
     if (request.method === "GET" && posMatch) {
       const inv = await store.get(posMatch[1], nowFn());
@@ -312,7 +329,7 @@ export function createTenderApp(deps: TenderDeps = {}) {
     if (request.method === "GET" && payPageMatch) {
       const inv = await store.get(payPageMatch[1], nowFn());
       if (!inv) return notFound("pay");
-      return new Response(renderPayerPage(inv), {
+      return new Response(renderPayerPage(inv, url.origin), {
         status: 200,
         headers: { "Content-Type": "text/html; charset=utf-8" },
       });

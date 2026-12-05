@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@libsql/client": "^0.18.0",
+    "@resvg/resvg-wasm": "^2.6.2",
     "@sentry/cloudflare": "^11.23.0",
     "@sentry/node": "^11.23.0",
     "@solana/web3.js": "^1.98.0",
