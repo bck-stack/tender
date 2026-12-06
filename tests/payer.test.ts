@@ -28,7 +28,7 @@ describe("Payer UI", () => {
       return new Response("not found", { status: 404 });
     };
 
-    const app = createTenderApp({ store: new MemoryInvoiceStore(), fetchFn });
+    const app = createTenderApp({ store: new MemoryInvoiceStore(), fetchFn, verifyPayment: async () => ({ ok: true as const, payerAddress: "Payer111", payerMint: "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN", payerAmount: 545.2, blockTime: null }) });
     const createRes = await app(
       new Request("http://localhost/api/invoices", {
         method: "POST",
@@ -79,7 +79,7 @@ describe("Payer UI", () => {
     await app(
       new Request(`http://localhost/api/invoices/${invoice.id}/confirm`, {
         method: "POST",
-        body: JSON.stringify({ txSignature: "5xSigTest1111111111111111111111111111111111", skipRpcCheck: true }),
+        body: JSON.stringify({ txSignature: "5KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK" }),
       }),
       {}
     );

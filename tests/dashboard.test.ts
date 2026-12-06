@@ -22,7 +22,7 @@ describe("Seller dashboard and receipts", () => {
     };
 
     const seller = Keypair.generate().publicKey.toBase58();
-    const app = createTenderApp({ store: new MemoryInvoiceStore(), fetchFn });
+    const app = createTenderApp({ store: new MemoryInvoiceStore(), fetchFn, verifyPayment: async () => ({ ok: true as const, payerAddress: "Payer111", payerMint: "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN", payerAmount: 545.2, blockTime: null }) });
 
     const createRes = await app(
       new Request("http://localhost/api/invoices", {
@@ -42,10 +42,9 @@ describe("Seller dashboard and receipts", () => {
       new Request(`http://localhost/api/invoices/${invoice.id}/confirm`, {
         method: "POST",
         body: JSON.stringify({
-          txSignature: "5mockConfirmedSig999",
+          txSignature: "5KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK",
+          payerMint: "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
           payerSymbol: "JUP",
-          payerAmount: 545.2,
-          skipRpcCheck: true,
         }),
       }),
       {}
@@ -68,12 +67,12 @@ describe("Seller dashboard and receipts", () => {
     expect(csvRes.status).toBe(200);
     expect(csvRes.headers.get("Content-Type")).toContain("text/csv");
     const csv = await csvRes.text();
-    expect(csv).toContain("5mockConfirmedSig999");
+    expect(csv).toContain("5KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK");
 
     const recRes = await app(new Request(`http://localhost/receipt/${invoice.id}`), {});
     expect(recRes.status).toBe(200);
     const recHtml = await recRes.text();
-    expect(recHtml).toContain("5mockConfirmedSig999");
+    expect(recHtml).toContain("5KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK");
     expect(recHtml).toMatch(/Priced \d{2}:\d{2} UTC · Data by CoinGecko API/);
     expect(recHtml).not.toMatch(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/);
     expect(recHtml).toContain("swapped on Jupiter inside the same transaction; Tender never holds your money");

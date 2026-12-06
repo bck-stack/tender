@@ -21,8 +21,8 @@ npm run typecheck && npm test
 Latest verified test output:
 
 ```text
-Test Files  19 passed (19)
-     Tests  129 passed (129)
+Test Files  20 passed (20)
+     Tests  140 passed (140)
 ```
 
 ## Quick start
@@ -48,9 +48,10 @@ Every price display carries the `Data by CoinGecko API` attribution.
 ## How Solana is used
 
 1. **Exact-output single-transaction settlement (`src/solana/settlement.ts`)**: builds a Jupiter `ExactOut` swap (falling back to `ExactIn` with a shown 1.5% buffer when ExactOut is unsupported on a route), creates the seller's USDC/EURC ATA idempotently if needed, transfers to the seller, and attaches a `MemoSq4gq...` instruction (`tender:<invoiceId>`). Direct USDC/EURC payments skip the swap.
-2. **CoinGecko price guard**: blocks any swap quote whose implied rate deviates by more than 3% from CoinGecko's onchain reference price; quotes expire after 30 seconds.
-3. **Solana Actions & Blinks (`src/solana/actions.ts`)**: exposes `/actions.json` and `/api/actions/pay/<id>` (`GET` metadata + `POST` transaction) so a payment link can be opened as a Blink by Blink-aware wallets and clients (**Pay from the timeline**). Endpoints follow Actions v2.2 (`X-Action-Version: 2.2`, `X-Blockchain-Ids: solana:5eykt4…`, open CORS). Every invoice also has a plain payment page (`/pay/<id>`) that works in any browser with Phantom, Solflare or Backpack.
-4. **Tax-ready CSV & Printable A6 Price Tags (`src/web/dashboard.ts`, `src/web/tag.ts`)**: filter by month (`?month=YYYY-MM`) with one-click **Download this month** export recording CoinGecko payment-time fiat value + Solana tx signature, and print countertop QR price tags at `/tag/<id>` (`@page { size: A6 portrait; }`) that re-quote live on scan.
+2. **Payment confirmation read from the chain (`src/solana/verifyPayment.ts`)**: an invoice turns paid only after the server reads the transaction from Solana and sees that it succeeded, carries the memo `tender:<invoiceId>`, landed after the invoice was made, and raised the seller's USDC/EURC balance by at least the invoice amount. What the customer spent (for example 0.000126 SOL) is read from the same transaction, and one transaction can never pay two invoices. A payment made outside the payment page (a Blink, another wallet) is found by that memo on the seller's account, so the counter screen still turns green.
+3. **CoinGecko price guard**: blocks any swap quote whose implied rate deviates by more than 3% from CoinGecko's onchain reference price; quotes expire after 30 seconds.
+4. **Solana Actions & Blinks (`src/solana/actions.ts`)**: exposes `/actions.json` and `/api/actions/pay/<id>` (`GET` metadata + `POST` transaction) so a payment link can be opened as a Blink by Blink-aware wallets and clients (**Pay from the timeline**). Endpoints follow Actions v2.2 (`X-Action-Version: 2.2`, `X-Blockchain-Ids: solana:5eykt4…`, open CORS). Every invoice also has a plain payment page (`/pay/<id>`) that works in any browser with Phantom, Solflare or Backpack.
+5. **Tax-ready CSV & Printable A6 Price Tags (`src/web/dashboard.ts`, `src/web/tag.ts`)**: filter by month (`?month=YYYY-MM`) with one-click **Download this month** export recording CoinGecko payment-time fiat value + Solana tx signature, and print countertop QR price tags at `/tag/<id>` (`@page { size: A6 portrait; }`) that re-quote live on scan.
 
 ## First Real Customer Payment
 

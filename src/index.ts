@@ -21,12 +21,12 @@ import {
 import {
   buildPaymentQuote,
   buildSettlementTransaction,
-  confirmPaymentOnRpc,
   SettlementError,
   type PaymentQuote,
 } from "./solana/settlement.js";
 import { filterInvoicesByMonth, invoicesToCsv, renderDashboardPage, renderReceiptPage } from "./web/dashboard.js";
 import { renderPayerPage } from "./web/payer.js";
+import { findPaymentByMemo, payerSymbolFor, verifyInvoicePayment } from "./solana/verifyPayment.js";
 import { readWalletBalances, SOL_PAYMENT_HEADROOM, WRAPPED_SOL_MINT } from "./solana/walletBalances.js";
 import { renderSellerPage } from "./web/seller.js";
 import { renderPosPage } from "./web/pos.js";
@@ -57,6 +57,10 @@ export interface TenderDeps {
   store?: InvoiceStore;
   fetchFn?: typeof fetch;
   nowFn?: () => number;
+  /** Replaces the on-chain payment check (tests). */
+  verifyPayment?: typeof verifyInvoicePayment;
+  /** Replaces the memo lookup on the seller's account (tests). */
+  findPayment?: typeof findPaymentByMemo;
 }
 
 function getStore(env: Env, deps?: TenderDeps): InvoiceStore {
@@ -98,6 +102,90 @@ function isLikelySolanaAddress(value: string): boolean {
 
 export function createTenderApp(deps: TenderDeps = {}) {
   const nowFn = deps.nowFn || (() => Date.now());
+  const verifyPayment = deps.verifyPayment || verifyInvoicePayment;
+  const findPayment = deps.findPayment || findPaymentByMemo;
+
+  /**
+   * Marks an invoice paid only after Solana shows the transaction paying it to the seller.
+   * What the customer spent comes from the chain; the page may only name the token it quoted.
+   */
+  async function acceptPayment(
+    inv: InvoiceRecord,
+    sig: string,
+    quotedMint: string | null | undefined,
+    quotedSymbol: string | null | undefined,
+    env: Env,
+    store: InvoiceStore,
+    opts: { historical: boolean }
+  ): Promise<{ ok: true; invoice: InvoiceRecord | null } | { ok: false; pending: boolean; reused?: boolean; reason: string }> {
+    if (!/^[1-9A-HJ-NP-Za-km-z]{64,90}$/.test(sig)) {
+      return { ok: false, pending: false, reason: "That is not a Solana transaction signature." };
+    }
+    const others = await store.listBySeller(inv.sellerAddress, nowFn());
+    if (others.some((o) => o.id !== inv.id && o.txSignature === sig)) {
+      return { ok: false, pending: false, reused: true, reason: "This transaction already paid another invoice." };
+    }
+    const check = await verifyPayment({
+      signature: sig,
+      invoice: inv,
+      rpcUrl: env.SOLANA_RPC_URL || "https://solana-rpc.publicnode.com",
+      fetchFn: deps.fetchFn,
+    });
+    if (!check.ok) return check;
+    const paidDate = new Date(nowFn());
+    let historicalFiatValue = inv.fiatAmount;
+    if (opts.historical) {
+      const ddMmYyyy = `${String(paidDate.getUTCDate()).padStart(2, "0")}-${String(paidDate.getUTCMonth() + 1).padStart(2, "0")}-${paidDate.getUTCFullYear()}`;
+      try {
+        const cgClient = new CoinGeckoPricingClient({
+          mode: resolveMode(env),
+          apiKey: env.COINGECKO_API_KEY,
+          fetchFn: deps.fetchFn,
+        });
+        const hist = await cgClient.getCoinHistory(SETTLEMENT_MINTS[inv.settlementAsset].coinId, ddMmYyyy);
+        const histRate = hist.value.market_data?.current_price?.[inv.fiatCurrency.toLowerCase()];
+        if (histRate && Number.isFinite(histRate)) {
+          historicalFiatValue = Number((inv.settlementAmount * histRate).toFixed(2));
+        }
+      } catch (caught) {
+        captureError(caught, "index.ts:acceptPayment:history", "warning");
+      }
+    }
+    const updated = await store.markPaid({
+      id: inv.id,
+      paidAt: paidDate.toISOString(),
+      txSignature: sig,
+      payerMint: check.payerMint,
+      payerSymbol: payerSymbolFor(check.payerMint, quotedMint, quotedSymbol),
+      payerAmount: Number(check.payerAmount.toPrecision(6)),
+      historicalFiatValue,
+    });
+    return { ok: true, invoice: updated };
+  }
+
+  /**
+   * Invoices paid before the on-chain check stored the settlement token as what the customer
+   * paid with (payer mint left empty). Read the same transaction once and store what was spent.
+   */
+  async function repairPayerFromChain(inv: InvoiceRecord, env: Env, store: InvoiceStore): Promise<InvoiceRecord | null> {
+    if (inv.payerMint || !inv.txSignature || !inv.paidAt) return null;
+    const check = await verifyPayment({
+      signature: inv.txSignature,
+      invoice: inv,
+      rpcUrl: env.SOLANA_RPC_URL || "https://solana-rpc.publicnode.com",
+      fetchFn: deps.fetchFn,
+    });
+    if (!check.ok) return null;
+    return store.markPaid({
+      id: inv.id,
+      paidAt: inv.paidAt,
+      txSignature: inv.txSignature,
+      payerMint: check.payerMint,
+      payerSymbol: payerSymbolFor(check.payerMint, null, null),
+      payerAmount: Number(check.payerAmount.toPrecision(6)),
+      historicalFiatValue: inv.historicalFiatValue ?? inv.fiatAmount,
+    });
+  }
 
   return async function handleRequest(request: Request, env: Env): Promise<Response> {
     if (request.method === "HEAD") {
@@ -597,58 +685,26 @@ export function createTenderApp(deps: TenderDeps = {}) {
     if (request.method === "POST" && confirmMatch) {
       const inv = await store.get(confirmMatch[1], nowFn());
       if (!inv) return Response.json({ error: "Invoice not found." }, { status: 404 });
-      const body = (await request.json()) as {
+      const body = (await request.json().catch(() => ({}))) as {
         txSignature?: string;
         payerMint?: string;
         payerSymbol?: string;
-        payerAmount?: number;
-        skipRpcCheck?: boolean;
       };
-      if (!body.txSignature) {
+      const sig = String(body.txSignature || "").trim();
+      if (!sig) {
         return Response.json({ error: "Transaction signature is required." }, { status: 400 });
       }
-      if (!body.skipRpcCheck) {
-        const rpcRes = await confirmPaymentOnRpc({
-          signature: body.txSignature,
-          rpcUrl: env.SOLANA_RPC_URL || "https://solana-rpc.publicnode.com",
-          fetchFn: deps.fetchFn,
-        });
-        if (!rpcRes.confirmed) {
-          return Response.json({ error: "Transaction not yet confirmed on Solana RPC.", confirmed: false }, { status: 202 });
-        }
+      if (inv.status === "paid") {
+        return Response.json({ invoice: inv, confirmed: true });
       }
-      const paidDate = new Date(nowFn());
-      const ddMmYyyy = `${String(paidDate.getUTCDate()).padStart(2, "0")}-${String(paidDate.getUTCMonth() + 1).padStart(2, "0")}-${paidDate.getUTCFullYear()}`;
-      let historicalFiatValue = inv.fiatAmount;
-      try {
-        const cgClient = new CoinGeckoPricingClient({
-          mode: resolveMode(env),
-          apiKey: env.COINGECKO_API_KEY,
-          fetchFn: deps.fetchFn,
-        });
-        const hist = await cgClient.getCoinHistory(
-          SETTLEMENT_MINTS[inv.settlementAsset].coinId,
-          ddMmYyyy
+      const accepted = await acceptPayment(inv, sig, body.payerMint, body.payerSymbol, env, store, { historical: true });
+      if (!accepted.ok) {
+        return Response.json(
+          { error: accepted.reason, confirmed: false },
+          { status: accepted.pending ? 202 : accepted.reused ? 409 : 400 }
         );
-        const histRate = hist.value.market_data?.current_price?.[inv.fiatCurrency.toLowerCase()];
-        if (histRate && Number.isFinite(histRate)) {
-          historicalFiatValue = Number((inv.settlementAmount * histRate).toFixed(2));
-        }
-      } catch (caught) {
-        captureError(caught, "index.ts:556", "warning");
-        // Fallback to invoice fiat amount if historical lookup unavailable
       }
-
-      const updated = await store.markPaid({
-        id: inv.id,
-        paidAt: paidDate.toISOString(),
-        txSignature: body.txSignature,
-        payerMint: body.payerMint || "",
-        payerSymbol: body.payerSymbol || inv.settlementAsset,
-        payerAmount: body.payerAmount ?? inv.settlementAmount,
-        historicalFiatValue,
-      });
-      return Response.json({ invoice: updated, confirmed: true });
+      return Response.json({ invoice: accepted.invoice, confirmed: true });
     }
 
     const pollMatch = url.pathname.match(/^\/api\/invoices\/([A-Za-z0-9_-]+)\/poll$/);
@@ -656,27 +712,24 @@ export function createTenderApp(deps: TenderDeps = {}) {
       const inv = await store.get(pollMatch[1], nowFn());
       if (!inv) return Response.json({ error: "Invoice not found." }, { status: 404 });
       if (inv.status === "paid") {
-        return Response.json({ paid: true, invoice: inv, paidLabel: `Paid ${formatFiat(inv.fiatAmount, inv.fiatCurrency)}` });
+        const shown = (await repairPayerFromChain(inv, env, store)) || inv;
+        return Response.json({ paid: true, invoice: shown, paidLabel: `Paid ${formatFiat(inv.fiatAmount, inv.fiatCurrency)}` });
       }
-      const sig = (url.searchParams.get("sig") || "").trim();
-      const rpcUrl = env.SOLANA_RPC_URL || "";
-      if (sig && rpcUrl) {
-        const rpcRes = await confirmPaymentOnRpc({ signature: sig, rpcUrl, fetchFn: deps.fetchFn });
-        if (rpcRes.confirmed) {
-          const updated = await store.markPaid({
-            id: inv.id,
-            paidAt: new Date(nowFn()).toISOString(),
-            txSignature: sig,
-            payerMint: url.searchParams.get("mint") || "",
-            payerSymbol: url.searchParams.get("symbol") || inv.settlementAsset,
-            payerAmount: Number(url.searchParams.get("amount") || inv.settlementAmount),
-            historicalFiatValue: inv.fiatAmount,
-          });
+      let sig = (url.searchParams.get("sig") || "").trim();
+      if (!sig && inv.status === "pending") {
+        sig = (await findPayment({ invoice: inv, rpcUrl: env.SOLANA_RPC_URL || "https://solana-rpc.publicnode.com", fetchFn: deps.fetchFn })) || "";
+      }
+      if (sig) {
+        const accepted = await acceptPayment(inv, sig, url.searchParams.get("mint"), url.searchParams.get("symbol"), env, store, { historical: false });
+        if (accepted.ok) {
           return Response.json({
             paid: true,
-            invoice: updated,
+            invoice: accepted.invoice,
             paidLabel: `Paid ${formatFiat(inv.fiatAmount, inv.fiatCurrency)}`,
           });
+        }
+        if (!accepted.pending) {
+          return Response.json({ paid: false, invoice: inv, error: accepted.reason });
         }
       }
       return Response.json({ paid: false, invoice: inv });

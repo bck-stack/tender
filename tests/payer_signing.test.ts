@@ -37,7 +37,7 @@ describe("pay page signing", () => {
     expect(js).toContain("await signAndSend(txData.transaction || txData.transactionBase64)");
     expect(js).toContain('"solana:signAndSendTransaction"');
     expect(js).toContain('method: "signAndSendTransaction"');
-    expect(js).toContain("startPaymentPoll(signature)");
+    expect(js).toContain("startPaymentPoll(signature, { mint: mint, symbol: q.payerSymbol })");
   });
 
   it("flips the header badge to PAID when the payment lands", () => {

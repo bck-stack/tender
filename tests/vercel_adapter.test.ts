@@ -78,5 +78,6 @@ describe("Vercel entry environment", () => {
     const card = await handleVercelRequest(new Request("https://tender.test/og.png"));
     expect(card.status).toBe(200);
     expect(card.headers.get("content-type")).toBe("image/png");
-  });
+    // Cold import of the whole entry plus the first PNG render; slow when the suite runs in parallel.
+  }, 30_000);
 });

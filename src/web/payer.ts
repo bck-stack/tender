@@ -201,15 +201,23 @@ export function renderPayerPage(inv: InvoiceRecord, origin = ""): string {
       }
     }
 
-    function startPaymentPoll(sig) {
+    function startPaymentPoll(sig, quoted) {
       if (pollTimer) clearInterval(pollTimer);
       pollTimer = setInterval(async () => {
         try {
-          const url = "/api/invoices/" + encodeURIComponent(INVOICE_ID) + "/poll" + (sig ? "?sig=" + encodeURIComponent(sig) : "");
+          let url = "/api/invoices/" + encodeURIComponent(INVOICE_ID) + "/poll";
+          if (sig) {
+            url += "?sig=" + encodeURIComponent(sig);
+            if (quoted && quoted.mint) url += "&mint=" + encodeURIComponent(quoted.mint) + "&symbol=" + encodeURIComponent(quoted.symbol || "");
+          }
           const r = await fetch(url);
           if (!r.ok) return;
           const j = await r.json();
           if (j.paid) showPaidState("/receipt/" + encodeURIComponent(INVOICE_ID));
+          else if (sig && j.error) {
+            clearInterval(pollTimer);
+            statusEl.innerHTML = '<div class="notice error">' + esc(j.error) + '</div>';
+          }
         } catch {}
       }, 2500);
     }
@@ -327,7 +335,7 @@ export function renderPayerPage(inv: InvoiceRecord, origin = ""): string {
               const signature = await signAndSend(txData.transaction || txData.transactionBase64);
               if (!signature) throw new Error("The wallet returned no signature.");
               statusEl.innerHTML = '<div class="notice">Sent (' + esc(String(signature).slice(0, 8)) + '...). Waiting for Solana to confirm...</div>';
-              startPaymentPoll(signature);
+              startPaymentPoll(signature, { mint: mint, symbol: q.payerSymbol });
             } catch (err) {
               const msg = err && err.message ? err.message : "";
               statusEl.innerHTML = '<div class="notice error">' + (/reject|cancel|denied/i.test(msg) ? "Payment cancelled in the wallet." : "Signing failed: " + esc(msg || "unknown error")) + '</div>';

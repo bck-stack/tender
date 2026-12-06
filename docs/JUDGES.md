@@ -16,7 +16,7 @@ Real payment on Solana mainnet (4 Dec 2026, 22:55 UTC): a ₱0.50 invoice settle
 |---|---|---|
 | Usefulness | A shop or freelancer prices in pesos, naira or euros and is paid in exact USDC by customers holding any Solana token; monthly CSV for the books | [Live app](https://tender-invoice.vercel.app), [dashboard](https://tender-invoice.vercel.app/dashboard) |
 | CoinGecko data at work | Local currency to USDC/EURC from `/simple/price` with a staleness check; the payer's token priced and its pool depth checked on-chain; mint and freeze authority warnings; the fiat value at payment time from `/coins/{id}/history` on every receipt | README "How Coingecko API is used" |
-| Execution | Works end to end on mainnet (transaction above); 129 offline tests; four mainnet `simulateTransaction` proofs for USDC, SOL, JUP and BONK | [`docs/EVIDENCE.md`](EVIDENCE.md), README "Try it in 2 minutes" |
+| Execution | Works end to end on mainnet (transaction above); 140 offline tests; four mainnet `simulateTransaction` proofs for USDC, SOL, JUP and BONK | [`docs/EVIDENCE.md`](EVIDENCE.md), README "Try it in 2 minutes" |
 | Solana integration | One atomic non-custodial transaction (Jupiter swap, token account, Memo); Solana Actions and Blinks; wallet balance reading; the receipt links the transaction | [`docs/ARCHITECTURE.md`](ARCHITECTURE.md) |
 | Design and demo | One form to create a link; a counter screen for the shop; a printable A6 price tag; a 1200×630 preview card for chat apps | [`docs/DEMO.md`](DEMO.md) |
 | Track lens: someone new to crypto without help | The seller types a price in their own currency and a wallet; the customer scans and pays with what they hold; no token names needed on either side | Pay page and counter screen |
