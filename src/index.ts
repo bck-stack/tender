@@ -31,7 +31,7 @@ import { readWalletBalances, SOL_PAYMENT_HEADROOM, WRAPPED_SOL_MINT } from "./so
 import { renderSellerPage } from "./web/seller.js";
 import { renderPosPage } from "./web/pos.js";
 import { renderSvgToPng } from "./web/cardPng.js";
-import { renderPayCardSvg } from "./web/ogCard.js";
+import { renderHomeCardSvg, renderPayCardSvg } from "./web/ogCard.js";
 import { renderPrintableTagPage } from "./web/tag.js";
 import { captureError, reportResponse, sentryOptions } from "./observability.js";
 import { FAVICON_SVG, renderNotFoundPage } from "./web/notFound.js";
@@ -231,7 +231,7 @@ export function createTenderApp(deps: TenderDeps = {}) {
     }
 
     if (request.method === "GET" && url.pathname === "/") {
-      return new Response(renderSellerPage({ sampleSellerAddress: env.SAMPLE_SELLER_ADDRESS }), {
+      return new Response(renderSellerPage({ sampleSellerAddress: env.SAMPLE_SELLER_ADDRESS, origin: url.origin }), {
         status: 200,
         headers: { "Content-Type": "text/html; charset=utf-8" },
       });
@@ -687,6 +687,14 @@ export function createTenderApp(deps: TenderDeps = {}) {
       const inv = await store.get(getInvMatch[1], nowFn());
       if (!inv) return Response.json({ error: "Invoice not found." }, { status: 404 });
       return Response.json({ invoice: inv, links: buildInvoiceShareLinks(inv, url.origin) });
+    }
+
+    if (request.method === "GET" && url.pathname === "/og.png") {
+      const png = await renderSvgToPng(renderHomeCardSvg(), 1200);
+      return new Response(png, {
+        status: 200,
+        headers: { "Content-Type": "image/png", "Cache-Control": "public, max-age=86400" },
+      });
     }
 
     if (request.method === "GET" && (url.pathname === "/favicon.png" || url.pathname === "/apple-touch-icon.png")) {

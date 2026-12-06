@@ -8,7 +8,7 @@
 
 - **3-line summary**: Invoices are priced from CoinGecko Pro into exact USDC/EURC settlement amounts, checked for wallet & pool depth safety, settled in a single Jupiter + ATA + Memo Solana transaction (or Solana Blink), and recorded with historical CoinGecko fiat values for receipts and CSV accounting.
 - **Live app**: [tender-invoice.vercel.app](https://tender-invoice.vercel.app) (create a link, open it, and press **Preview token liquidity check** to see the payer view with a sample wallet). Demo video: pending final recording ([script](docs/DEMO.md)); live CoinGecko Pro + mainnet `simulateTransaction` proofs in [`docs/EVIDENCE.md`](docs/EVIDENCE.md).
-- **Try it in 2 minutes (non-dev)**: Open the live app, pick currency + amount + your wallet address, click **Create payment link**, then open the link to see which tokens can pay and the live quote guardrails. Press **Counter screen** to get the shop view: a big QR facing the customer that turns green when the payment lands ([a paid example](https://tender-invoice.vercel.app/pos/inv_fde6f11e56)). Paste the payment link in WhatsApp, Telegram or X to see its preview card.
+- **Try it in 2 minutes (non-dev)**: Open the live app, pick currency + amount + your wallet address (no wallet? press **Just trying it? Use a sample wallet**), click **Create payment link**, then open the link to see which tokens can pay and the live quote guardrails. Press **Counter screen** to get the shop view: a big QR facing the customer that turns green when the payment lands ([a paid example](https://tender-invoice.vercel.app/pos/inv_fde6f11e56)). Paste the payment link in WhatsApp, Telegram or X to see its preview card.
 - Every judging criterion with its evidence on one page: [`docs/JUDGES.md`](docs/JUDGES.md).
 - **Try it in 2 minutes (copy-paste)**:
 
@@ -21,8 +21,8 @@ npm run typecheck && npm test
 Latest verified test output:
 
 ```text
-Test Files  18 passed (18)
-     Tests  119 passed (119)
+Test Files  19 passed (19)
+     Tests  129 passed (129)
 ```
 
 ## Quick start

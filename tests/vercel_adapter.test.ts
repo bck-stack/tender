@@ -65,3 +65,18 @@ describe("Node request bridge", () => {
     expect(none.headers.get("cf-connecting-ip")).toBeNull();
   });
 });
+
+describe("Vercel entry environment", () => {
+  it("passes the sample wallet through, so visitors without a wallet can try the flow", async () => {
+    const addr = "So11111111111111111111111111111111111111112";
+    process.env.SAMPLE_SELLER_ADDRESS = addr;
+    delete process.env.TURSO_DATABASE_URL;
+    const { handleVercelRequest } = await import("../vercel/entry.js");
+    const html = await (await handleVercelRequest(new Request("https://tender.test/"))).text();
+    expect(html).toContain("Use a sample wallet");
+    expect(html).toContain('<meta property="og:image" content="https://tender.test/og.png" />');
+    const card = await handleVercelRequest(new Request("https://tender.test/og.png"));
+    expect(card.status).toBe(200);
+    expect(card.headers.get("content-type")).toBe("image/png");
+  });
+});

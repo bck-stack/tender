@@ -30,6 +30,21 @@ export function cardAmount(amount: number, currency: string): string {
   }
 }
 
+/** 1200x630 link preview for the home page: what Tender does, with no made-up amounts. */
+export function renderHomeCardSvg(): string {
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <rect width="1200" height="630" fill="#f7f6f2"/>
+  <rect x="40" y="40" width="1120" height="550" fill="#ffffff" stroke="#161a1d" stroke-width="3"/>
+  <text x="96" y="112" font-family="Inter" font-weight="700" font-size="34" fill="#161a1d">Tender</text>
+  <text x="96" y="236" font-family="Inter" font-weight="700" font-size="70" fill="#161a1d">Get paid in crypto,</text>
+  <text x="96" y="318" font-family="Inter" font-weight="700" font-size="70" fill="#0f7a45">receive dollars.</text>
+  <text x="96" y="402" font-family="Inter" font-size="30" fill="#555e67">Set a price in your own currency and share one link.</text>
+  <text x="96" y="446" font-family="Inter" font-size="30" fill="#555e67">Your customer pays with any Solana token they hold.</text>
+  <text x="96" y="490" font-family="Inter" font-size="30" fill="#555e67">You receive the exact amount in USDC, in one transaction.</text>
+  <text x="96" y="548" font-family="Inter" font-size="24" fill="#555e67">tender-invoice.vercel.app · Data by CoinGecko API</text>
+</svg>`;
+}
+
 /** 1200x630 link preview for /pay/:id: what it is for, the amount, and how to pay. */
 export function renderPayCardSvg(inv: InvoiceRecord): string {
   const fiat = cardAmount(inv.fiatAmount, inv.fiatCurrency);

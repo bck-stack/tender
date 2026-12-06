@@ -96,6 +96,8 @@ export function tenderBrandBar(links: Array<[string, string]> = []): string {
 export interface SellerPageOptions {
   /** Public address of a test seller wallet. When set, "Use a sample wallet" is shown. */
   sampleSellerAddress?: string;
+  /** Public origin (https://host) for the absolute share-card URL. */
+  origin?: string;
 }
 
 export function renderSellerPage(opts: SellerPageOptions = {}): string {
@@ -109,6 +111,16 @@ export function renderSellerPage(opts: SellerPageOptions = {}): string {
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Tender — Create Payment Link</title>
+  ${opts.origin ? `<meta name="description" content="Set a price in your own currency, share one link, get paid in any Solana token and receive exact USDC." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="${opts.origin}/" />
+  <meta property="og:title" content="Tender: get paid in crypto, receive dollars" />
+  <meta property="og:description" content="Set a price in your own currency, share one link, get paid in any Solana token and receive exact USDC." />
+  <meta property="og:image" content="${opts.origin}/og.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:image" content="${opts.origin}/og.png" />` : ""}
   <style>${TENDER_SHARED_CSS}
     .share-grid { display: grid; grid-template-columns: auto 1fr; gap: 26px; align-items: start; }
     .share-qr img { display: block; width: 220px; height: 220px; border-radius: 14px; border: 1px solid var(--border); padding: 8px; background: #fff; }
