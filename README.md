@@ -53,10 +53,12 @@ Every price display carries the `Data by CoinGecko API` attribution.
 4. **Solana Actions & Blinks (`src/solana/actions.ts`)**: exposes `/actions.json` and `/api/actions/pay/<id>` (`GET` metadata + `POST` transaction) so a payment link can be opened as a Blink by Blink-aware wallets and clients (**Pay from the timeline**). Endpoints follow Actions v2.2 (`X-Action-Version: 2.2`, `X-Blockchain-Ids: solana:5eykt4…`, open CORS). Every invoice also has a plain payment page (`/pay/<id>`) that works in any browser with Phantom, Solflare or Backpack.
 5. **Tax-ready CSV & Printable A6 Price Tags (`src/web/dashboard.ts`, `src/web/tag.ts`)**: filter by month (`?month=YYYY-MM`) with one-click **Download this month** export recording CoinGecko payment-time fiat value + Solana tx signature, and print countertop QR price tags at `/tag/<id>` (`@page { size: A6 portrait; }`) that re-quote live on scan.
 
-## First Real Customer Payment
+## Payment on Solana Mainnet
 
 - Paid on Solana mainnet on 4 Dec 2026, 22:55 UTC: a ₱0.50 invoice (priced in Philippine pesos from CoinGecko) settled as 0.007811 USDC in one transaction, signed in Phantom from the live payment page.
 - Transaction: [`32zNRada…YYZynh`](https://solscan.io/tx/32zNRadaJhXYbPv9FA7phEAmyNZdceH5LURbnvsM93NzKrbz7CizdJuRmSq22yQsY7rjcny9Ty3KBgVqV7YYZynh) · Receipt: [tender-invoice.vercel.app/receipt/inv_fde6f11e56](https://tender-invoice.vercel.app/receipt/inv_fde6f11e56)
+- Paid in SOL on 6 Dec 2026, 20:50 UTC: a ₱0.50 invoice paid with 0.0001258 SOL, swapped to USDC by Jupiter inside the same transaction; the seller received 0.007808 USDC.
+- Transaction: [`PuZUcd9Y…Toxmve`](https://solscan.io/tx/PuZUcd9YyrX4hAnVwYubMyeLRMbzd4qmUMrqs5KWDxYoXyPF8J34PCzRjrTRkqTMRPtkdkZ51tJWFqqHMToxmve)
 
 ## Screenshots
 
