@@ -54,6 +54,9 @@ describe("Payer UI", () => {
     expect(html).toContain("https://phantom.app/ul/browse/");
     expect(html).toContain("https://solflare.com/ul/v1/browse/");
     expect(html).toContain("No crypto wallet yet?");
+    // The Open-in-wallet box starts hidden, and [hidden] must beat the .actions display rule.
+    expect(html).toMatch(/id="open-in-wallet" class="actions" hidden/);
+    expect(html).toContain("[hidden] { display: none !important; }");
 
     const tokRes = await app(
       new Request(`http://localhost/api/invoices/${invoice.id}/tokens`, {

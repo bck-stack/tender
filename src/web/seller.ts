@@ -1,6 +1,8 @@
 import { CURRENCY_SYMBOLS, REGION_TO_CURRENCY } from "../pricing/format.js";
 
 export const TENDER_SHARED_CSS = `
+/* The hidden attribute must win over component display rules (.actions, button). */
+[hidden] { display: none !important; }
 :root {
   --bg: #f6f5f1;
   --surface: #ffffff;
