@@ -379,6 +379,8 @@ export function renderPayerPage(inv: InvoiceRecord, origin = ""): string {
       // A phone browser cannot connect a wallet; opening the page in the wallet app is the way.
       const connect = document.getElementById("connect-btn");
       if (connect) connect.hidden = true;
+      const lead = document.querySelector("#wallet-box .lead");
+      if (lead) lead.textContent = "Open this page in Phantom or Solflare to see which tokens in your wallet can pay " + FIAT_DISPLAY + ". Any token is swapped to " + SETTLE_ASSET + " inside the same payment.";
     }
 
     if (connectBtn) {
