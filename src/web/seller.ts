@@ -420,6 +420,47 @@ export function renderSellerPage(opts: SellerPageOptions = {}): string {
       const currency = LIVE_AMOUNTS[code] ? code : "USD";
       btn.disabled = true;
       if (hint) hint.textContent = "Pricing it with live CoinGecko data...";
+      try {
+        const res = await fetch("/api/invoices", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ fiatAmount: LIVE_AMOUNTS[currency], fiatCurrency: currency, description: "Live counter demo", sellerAddress: ${JSON.stringify(sampleValid ? sample : "")}, settlementAsset: "USDC" }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.invoice) throw new Error("create failed");
+        window.location.href = "/pos/" + encodeURIComponent(data.invoice.id);
+      } catch (_err) {
+        if (hint) hint.textContent = "Could not open a live counter right now. You can still make a link below.";
+        btn.disabled = false;
+      }
+    });
+
+    function esc(s) {
+      return String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+    }
+
+    function formatPricedUtc(iso) {
+      const ms = Date.parse(String(iso || ""));
+      if (!Number.isFinite(ms)) return "Priced recently";
+      const d = new Date(ms);
+      return "Priced " + String(d.getUTCHours()).padStart(2, "0") + ":" + String(d.getUTCMinutes()).padStart(2, "0") + " UTC";
+    }
+
+    document.getElementById("invoice-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      statusArea.innerHTML = '<div class="notice">Pricing invoice with live CoinGecko data...</div>';
+      outputArea.innerHTML = "";
+      const btn = document.getElementById("create-btn");
+      btn.disabled = true;
+
+      const payload = {
+        fiatAmount: Number(document.getElementById("amount-input").value),
+        fiatCurrency: curSel.value,
+        description: document.getElementById("desc-input").value.trim(),
+        sellerAddress: sellerInput.value.trim(),
+        settlementAsset: document.getElementById("asset-input").value,
+      };
+
       const shares = Number(document.getElementById("split-input").value || "1");
       if (shares > 1) {
         try {
@@ -462,47 +503,6 @@ export function renderSellerPage(opts: SellerPageOptions = {}): string {
         }
         return;
       }
-
-      try {
-        const res = await fetch("/api/invoices", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ fiatAmount: LIVE_AMOUNTS[currency], fiatCurrency: currency, description: "Live counter demo", sellerAddress: ${JSON.stringify(sampleValid ? sample : "")}, settlementAsset: "USDC" }),
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok || !data.invoice) throw new Error("create failed");
-        window.location.href = "/pos/" + encodeURIComponent(data.invoice.id);
-      } catch (_err) {
-        if (hint) hint.textContent = "Could not open a live counter right now. You can still make a link below.";
-        btn.disabled = false;
-      }
-    });
-
-    function esc(s) {
-      return String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
-    }
-
-    function formatPricedUtc(iso) {
-      const ms = Date.parse(String(iso || ""));
-      if (!Number.isFinite(ms)) return "Priced recently";
-      const d = new Date(ms);
-      return "Priced " + String(d.getUTCHours()).padStart(2, "0") + ":" + String(d.getUTCMinutes()).padStart(2, "0") + " UTC";
-    }
-
-    document.getElementById("invoice-form").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      statusArea.innerHTML = '<div class="notice">Pricing invoice with live CoinGecko data...</div>';
-      outputArea.innerHTML = "";
-      const btn = document.getElementById("create-btn");
-      btn.disabled = true;
-
-      const payload = {
-        fiatAmount: Number(document.getElementById("amount-input").value),
-        fiatCurrency: curSel.value,
-        description: document.getElementById("desc-input").value.trim(),
-        sellerAddress: sellerInput.value.trim(),
-        settlementAsset: document.getElementById("asset-input").value,
-      };
 
       try {
         const res = await fetch("/api/invoices", {

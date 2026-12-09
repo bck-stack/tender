@@ -67,3 +67,15 @@ describe("Seller page replay of a real payment", () => {
     expect(html).not.toContain("Open a live counter screen");
   });
 });
+
+describe("Seller page split option", () => {
+  it("sends a split from the form to /api/bills, not from the live counter button", () => {
+    const html = renderSellerPage({ sampleSellerAddress: "So11111111111111111111111111111111111111112" });
+    const submit = html.indexOf('getElementById("invoice-form").addEventListener("submit"');
+    expect(submit).toBeGreaterThan(0);
+    const split = html.indexOf('getElementById("split-input").value');
+    expect(split).toBeGreaterThan(submit);
+    expect(html.indexOf('fetch("/api/bills"')).toBeGreaterThan(submit);
+    expect(html).toContain('<option value="4">Split between 4 people</option>');
+  });
+});
