@@ -9,6 +9,8 @@
 - **3-line summary**: Invoices are priced from CoinGecko Pro into exact USDC/EURC settlement amounts, checked for wallet & pool depth safety, settled in a single Jupiter + ATA + Memo Solana transaction (or Solana Blink), and recorded with historical CoinGecko fiat values for receipts and CSV accounting.
 - **Live app**: [tender-invoice.vercel.app](https://tender-invoice.vercel.app) (create a link, open it, and press **Preview token liquidity check** to see the payer view with a sample wallet). Demo video: pending final recording ([script](docs/DEMO.md)); live CoinGecko Pro + mainnet `simulateTransaction` proofs in [`docs/EVIDENCE.md`](docs/EVIDENCE.md).
 - **Try it in 2 minutes (non-dev)**: Open the live app, pick currency + amount + your wallet address (no wallet? press **Just trying it? Use a sample wallet**), click **Create payment link**, then open the link to see which tokens can pay and the live quote guardrails. Press **Counter screen** to get the shop view: a big QR facing the customer that turns green when the payment lands ([a paid example](https://tender-invoice.vercel.app/pos/inv_fde6f11e56)). Paste the payment link in WhatsApp, Telegram or X to see its preview card.
+- **Split the bill**: choose "Split between N people" and Tender makes one bill link instead: everyone opens it, picks a share and pays it with whatever token they hold; each share is its own invoice, confirmed from the chain, and the bill fills a bar and turns green when the shop has been paid in full ([`src/web/bill.ts`](src/web/bill.ts)).
+- **The home page opens on a real payment**: a ₱0.50 mainnet payment made in SOL, played back on a counter screen, next to the transaction and receipt; **Open a live counter screen** makes a real one in your currency in one click.
 - Every judging criterion with its evidence on one page: [`docs/JUDGES.md`](docs/JUDGES.md).
 - **Try it in 2 minutes (copy-paste)**:
 
@@ -21,8 +23,8 @@ npm run typecheck && npm test
 Latest verified test output:
 
 ```text
-Test Files  20 passed (20)
-     Tests  140 passed (140)
+Test Files  21 passed (21)
+     Tests  146 passed (146)
 ```
 
 ## Quick start
