@@ -374,7 +374,12 @@ export function renderPayerPage(inv: InvoiceRecord, origin = ""): string {
       box.hidden = false;
     }
     const hasInjectedWallet = Boolean(window.phantom?.solana || window.solflare || window.backpack || window.solana);
-    if (!hasInjectedWallet && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) showOpenInWallet();
+    if (!hasInjectedWallet && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) {
+      showOpenInWallet();
+      // A phone browser cannot connect a wallet; opening the page in the wallet app is the way.
+      const connect = document.getElementById("connect-btn");
+      if (connect) connect.hidden = true;
+    }
 
     if (connectBtn) {
       connectBtn.addEventListener("click", async () => {
