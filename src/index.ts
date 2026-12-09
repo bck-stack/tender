@@ -28,8 +28,8 @@ import { filterInvoicesByMonth, invoicesToCsv, renderDashboardPage, renderReceip
 import { renderPayerPage } from "./web/payer.js";
 import { findPaymentByMemo, payerSymbolFor, verifyInvoicePayment } from "./solana/verifyPayment.js";
 import { readWalletBalances, SOL_PAYMENT_HEADROOM, WRAPPED_SOL_MINT } from "./solana/walletBalances.js";
-import { renderSellerPage } from "./web/seller.js";
-import { renderPosPage } from "./web/pos.js";
+import { renderSellerPage, replayableInvoice } from "./web/seller.js";
+import { renderPosPage, scalableSvg } from "./web/pos.js";
 import { renderSvgToPng } from "./web/cardPng.js";
 import { renderHomeCardSvg, renderPayCardSvg } from "./web/ogCard.js";
 import { renderPrintableTagPage } from "./web/tag.js";
@@ -45,6 +45,8 @@ export interface Env {
   SOLANA_RPC_URL?: string;
   /** Public address of the test seller wallet offered as "Use a sample wallet". */
   SAMPLE_SELLER_ADDRESS?: string;
+  /** Id of a paid mainnet invoice replayed at the top of the home page. */
+  REPLAY_INVOICE_ID?: string;
   SOLANA_DEVNET_RPC_URL?: string;
   JUPITER_API_BASE?: string;
   PRICE_GUARD_MAX_GAP_PCT?: string;
@@ -319,7 +321,13 @@ export function createTenderApp(deps: TenderDeps = {}) {
     }
 
     if (request.method === "GET" && url.pathname === "/") {
-      return new Response(renderSellerPage({ sampleSellerAddress: env.SAMPLE_SELLER_ADDRESS, origin: url.origin }), {
+      // A real mainnet payment, replayed at the top. A missing or unpaid invoice just leaves it out.
+      const replayId = (env.REPLAY_INVOICE_ID || "").trim();
+      const replayInv = replayId ? await store.get(replayId, nowFn()).catch(() => null) : null;
+      const replay = replayableInvoice(replayInv)
+        ? { invoice: replayInv, qrSvg: scalableSvg(renderPaymentQrSvg(buildInvoiceShareLinks(replayInv, url.origin).payUrl)) }
+        : undefined;
+      return new Response(renderSellerPage({ sampleSellerAddress: env.SAMPLE_SELLER_ADDRESS, origin: url.origin, replay }), {
         status: 200,
         headers: { "Content-Type": "text/html; charset=utf-8" },
       });

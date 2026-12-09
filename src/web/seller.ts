@@ -1,4 +1,5 @@
-import { CURRENCY_SYMBOLS, REGION_TO_CURRENCY } from "../pricing/format.js";
+import type { InvoiceRecord } from "../invoices/store.js";
+import { CURRENCY_SYMBOLS, REGION_TO_CURRENCY, formatFiat, formatHumanDateUtc, formatSettlement, formatTokenAmount } from "../pricing/format.js";
 
 export const TENDER_SHARED_CSS = `
 /* The hidden attribute must win over component display rules (.actions, button). */
@@ -100,11 +101,68 @@ export interface SellerPageOptions {
   sampleSellerAddress?: string;
   /** Public origin (https://host) for the absolute share-card URL. */
   origin?: string;
+  /** A real paid invoice and its QR code, replayed at the top of the page. */
+  replay?: { invoice: InvoiceRecord; qrSvg: string };
+}
+
+function escHtml(raw: string): string {
+  return raw.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+
+/** The replay only uses an invoice the chain confirmed: paid, with a signature and what the customer spent. */
+export function replayableInvoice(inv: InvoiceRecord | null | undefined): inv is InvoiceRecord {
+  return Boolean(
+    inv && inv.status === "paid" && inv.txSignature && inv.paidAt && inv.payerSymbol && typeof inv.payerAmount === "number" && inv.payerAmount > 0
+  );
+}
+
+/**
+ * Top of the home page: a real mainnet payment played back on a counter screen (waiting, then
+ * green), next to the three things that happened in it, read from the stored invoice.
+ */
+export function renderReplay(inv: InvoiceRecord, qrSvg: string, canTryLive: boolean): string {
+  const fiat = formatFiat(inv.fiatAmount, inv.fiatCurrency);
+  const settle = formatSettlement(inv.settlementAmount, inv.settlementAsset);
+  const spent = formatTokenAmount(inv.payerAmount as number, inv.payerSymbol as string);
+  const sig = inv.txSignature as string;
+  const when = formatHumanDateUtc(inv.paidAt);
+  const year = new Date(Date.parse(inv.paidAt as string)).getUTCFullYear();
+  const swapped = (inv.payerSymbol as string).toUpperCase() !== inv.settlementAsset.toUpperCase();
+  return `<section class="replay" id="replay" aria-label="A real payment, played back">
+      <div class="till" id="till" aria-hidden="true">
+        <div class="till-wait">
+          <p class="till-state"><span class="till-dot"></span>Waiting for payment</p>
+          <p class="till-what">${escHtml(inv.description)}</p>
+          <p class="till-amount">${escHtml(fiat)}</p>
+          <div class="till-qr">${qrSvg}</div>
+        </div>
+        <div class="till-paid">
+          <svg class="till-check" viewBox="0 0 52 52"><circle cx="26" cy="26" r="24" fill="none" stroke="#fff" stroke-width="3"/><path d="M15 27l7 7 15-16" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <p class="till-paid-amount">Paid ${escHtml(fiat)}</p>
+          <p class="till-paid-sub">with ${escHtml(spent)} · the shop got ${escHtml(settle)}</p>
+        </div>
+      </div>
+      <div class="replay-text">
+        <p class="replay-label">A real payment on Solana, played back</p>
+        <ol class="replay-steps">
+          <li data-step="1"><b>1</b><span>The shop priced it at <strong>${escHtml(fiat)}</strong>, in its own currency.</span></li>
+          <li data-step="2"><b>2</b><span>The customer paid <strong>${escHtml(spent)}</strong> from their wallet${swapped ? ", the token they had" : ""}.</span></li>
+          <li data-step="3"><b>3</b><span>The shop received exactly <strong>${escHtml(settle)}</strong>${swapped ? ", swapped in the same transaction" : ""}. The counter turned green.</span></li>
+        </ol>
+        <p class="replay-proof">${escHtml(when)} ${year} · <a href="https://solscan.io/tx/${encodeURIComponent(sig)}" target="_blank" rel="noreferrer">Transaction ${escHtml(sig.slice(0, 8))}…</a> · <a href="/receipt/${encodeURIComponent(inv.id)}">Receipt</a></p>
+        <div class="actions">
+          ${canTryLive ? `<button id="live-counter-btn" type="button">Open a live counter screen</button>` : ""}
+          <button id="replay-btn" type="button" class="secondary">Play again</button>
+        </div>
+        ${canTryLive ? `<p class="hint" id="live-counter-hint">Opens a real counter screen for about $1 in your currency. Pay it from any Solana wallet and watch it turn green.</p>` : ""}
+      </div>
+    </section>`;
 }
 
 export function renderSellerPage(opts: SellerPageOptions = {}): string {
   const sample = (opts.sampleSellerAddress || "").trim();
   const sampleValid = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(sample);
+  const replay = opts.replay && replayableInvoice(opts.replay.invoice) ? renderReplay(opts.replay.invoice, opts.replay.qrSvg, sampleValid) : "";
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -135,6 +193,35 @@ export function renderSellerPage(opts: SellerPageOptions = {}): string {
     .share-to a { font-weight: 600; font-size: 0.88rem; text-decoration: none; padding: 7px 12px; border-radius: 999px; background: var(--brand-soft); }
     .share-to a:hover { background: #d6ebe3; }
     @media (max-width: 640px) { .share-grid { grid-template-columns: 1fr; justify-items: center; } .share-main { width: 100%; } }
+    .replay { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: clamp(20px, 4vw, 40px); align-items: center; margin: 0 0 22px; }
+    .till { position: relative; aspect-ratio: 3 / 4; border-radius: 22px; background: #fff; border: 1px solid var(--border); box-shadow: var(--shadow); overflow: hidden; }
+    .till-wait, .till-paid { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 18px; transition: opacity 0.45s ease; }
+    .till-paid { background: #0f7a45; color: #fff; opacity: 0; }
+    .till.paid .till-paid { opacity: 1; }
+    .till.paid .till-wait { opacity: 0; }
+    .till-state { display: inline-flex; align-items: center; gap: 8px; margin: 0; padding: 4px 11px 4px 9px; border-radius: 999px; background: var(--warn-bg); color: var(--warn-fg); font-weight: 700; font-size: 0.8rem; }
+    .till-dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+    .till-what { margin: 12px 0 0; color: var(--muted); font-size: 0.95rem; }
+    .till-amount { margin: 0; font-size: 2.6rem; font-weight: 800; letter-spacing: -0.035em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+    .till-qr { width: 62%; aspect-ratio: 1; margin-top: 12px; }
+    .till-qr svg { width: 100%; height: 100%; display: block; }
+    .till-check { width: 72px; height: 72px; }
+    .till.paid .till-check { animation: pop 0.5s ease; }
+    @keyframes pop { 0% { transform: scale(0.6); } 70% { transform: scale(1.08); } 100% { transform: scale(1); } }
+    .till-paid-amount { margin: 14px 0 0; font-size: 2.3rem; font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+    .till-paid-sub { margin: 8px 0 0; font-size: 0.92rem; opacity: 0.92; font-variant-numeric: tabular-nums; }
+    .replay-label { margin: 0 0 10px; font-size: 0.8rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--brand); }
+    .replay-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+    .replay-steps li { display: flex; gap: 12px; align-items: flex-start; opacity: 0.35; transition: opacity 0.35s ease; }
+    .replay-steps li.on { opacity: 1; }
+    .replay-steps b { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--brand-soft); color: var(--brand); font-size: 0.85rem; }
+    .replay-steps li.on b { background: var(--brand); color: #fff; }
+    .replay-steps strong { font-variant-numeric: tabular-nums; }
+    .replay-proof { margin: 14px 0 0; font-size: 0.88rem; color: var(--muted); }
+    .replay .actions { margin-top: 14px; }
+    .replay .hint { margin-top: 8px; }
+    @media (max-width: 640px) { .replay { grid-template-columns: 1fr; } .till { width: min(100%, 250px); margin: 0 auto; } .till-amount { font-size: 2.1rem; } }
+    @media (prefers-reduced-motion: reduce) { .till-wait, .till-paid, .replay-steps li { transition: none; } .till.paid .till-check { animation: none; } }
   </style>
 </head>
 <body>
@@ -148,7 +235,8 @@ export function renderSellerPage(opts: SellerPageOptions = {}): string {
     </header>
 
     <main>
-      <section class="card" aria-label="Create payment request">
+      ${replay}
+      <section class="card" id="create" aria-label="Create payment request">
         <h2 style="margin-top:0;font-size:1.2rem;">Create a payment link</h2>
         <form id="invoice-form">
           <div class="row">
@@ -228,6 +316,27 @@ export function renderSellerPage(opts: SellerPageOptions = {}): string {
   </div>
 
   <script>
+    (function () {
+      const till = document.getElementById("till");
+      if (!till) return;
+      const steps = Array.from(document.querySelectorAll(".replay-steps li"));
+      const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      let timers = [];
+      function show(n) {
+        steps.forEach((li, i) => li.classList.toggle("on", i < n));
+        till.classList.toggle("paid", n >= 3);
+      }
+      function play() {
+        timers.forEach(clearTimeout);
+        if (reduce) { show(3); return; }
+        show(1);
+        timers = [setTimeout(() => show(2), 1400), setTimeout(() => show(3), 2800)];
+      }
+      document.getElementById("replay-btn")?.addEventListener("click", play);
+      play();
+    })();
+  </script>
+  <script>
     const REGION_CURRENCY = ${JSON.stringify(REGION_TO_CURRENCY)};
     const CURRENCY_SYMBOLS = ${JSON.stringify(CURRENCY_SYMBOLS)};
     const curSel = document.getElementById("currency-input");
@@ -289,6 +398,30 @@ export function renderSellerPage(opts: SellerPageOptions = {}): string {
         }
       } catch (_err) {
         statusArea.innerHTML = '<div class="notice error">Wallet connection was cancelled.</div>';
+      }
+    });
+
+    // About one US dollar in each listed currency, so a live counter is cheap to pay.
+    const LIVE_AMOUNTS = { USD: 1, EUR: 1, GBP: 1, CHF: 1, CAD: 1.5, AUD: 1.5, SGD: 1.5, MYR: 5, BRL: 5, PHP: 60, INR: 85, JPY: 150, NGN: 1500 };
+    document.getElementById("live-counter-btn")?.addEventListener("click", async (ev) => {
+      const btn = ev.currentTarget;
+      const hint = document.getElementById("live-counter-hint");
+      const code = detectCurrencyFromBrowser();
+      const currency = LIVE_AMOUNTS[code] ? code : "USD";
+      btn.disabled = true;
+      if (hint) hint.textContent = "Pricing it with live CoinGecko data...";
+      try {
+        const res = await fetch("/api/invoices", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ fiatAmount: LIVE_AMOUNTS[currency], fiatCurrency: currency, description: "Live counter demo", sellerAddress: ${JSON.stringify(sampleValid ? sample : "")}, settlementAsset: "USDC" }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.invoice) throw new Error("create failed");
+        window.location.href = "/pos/" + encodeURIComponent(data.invoice.id);
+      } catch (_err) {
+        if (hint) hint.textContent = "Could not open a live counter right now. You can still make a link below.";
+        btn.disabled = false;
       }
     });
 
