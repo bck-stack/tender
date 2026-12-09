@@ -50,6 +50,10 @@ describe("Payer UI", () => {
     expect(html).toMatch(/Priced \d{2}:\d{2} UTC · Data by CoinGecko API/);
     expect(html).not.toMatch(/Data by CoinGecko API \(\d{4}-\d{2}-\d{2}T/);
     expect(html).toContain("Connect Solana wallet");
+    // Someone without a wallet gets a way in: the wallets' universal links and three plain steps.
+    expect(html).toContain("https://phantom.app/ul/browse/");
+    expect(html).toContain("https://solflare.com/ul/v1/browse/");
+    expect(html).toContain("No crypto wallet yet?");
 
     const tokRes = await app(
       new Request(`http://localhost/api/invoices/${invoice.id}/tokens`, {

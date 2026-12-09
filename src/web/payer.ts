@@ -94,6 +94,19 @@ export function renderPayerPage(inv: InvoiceRecord, origin = ""): string {
                     <button id="connect-btn" type="button" class="big">Connect Solana wallet</button>
                     <button id="demo-tokens-btn" type="button" class="linkish">Preview token liquidity check</button>
                   </div>
+                  <div id="open-in-wallet" class="actions" hidden style="margin-top:10px;">
+                    <a id="open-phantom" class="button" href="https://phantom.com/download" rel="noreferrer">Open in Phantom</a>
+                    <a id="open-solflare" class="button secondary" href="https://solflare.com/download" rel="noreferrer">Open in Solflare</a>
+                  </div>
+                  <details id="no-wallet" style="margin-top:12px;">
+                    <summary><strong>No crypto wallet yet?</strong> Pay in three steps</summary>
+                    <ol class="hint" style="margin:10px 0 0 18px;padding:0;line-height:1.6;">
+                      <li>Install <a href="https://phantom.com/download" rel="noreferrer">Phantom</a> or <a href="https://solflare.com/download" rel="noreferrer">Solflare</a> on your phone (free, two minutes).</li>
+                      <li>Put a little money in it: buy SOL or USDC inside the app with a card, or receive any Solana token from a friend.</li>
+                      <li>Come back to this link and tap <strong>Open in Phantom</strong> (or Solflare). The wallet shows exactly what you pay; you approve once and the seller gets ${esc(fiatDisplay)}.</li>
+                    </ol>
+                    <p class="hint" style="margin-top:8px;">On a computer? Scan the QR code on the seller's screen or price tag with your phone instead.</p>
+                  </details>
                 </div>
                 <div id="payer-status" aria-live="polite" style="margin-top:12px;"></div>
                 <div id="token-list" style="margin-top:6px;"></div>
@@ -349,11 +362,28 @@ export function renderPayerPage(inv: InvoiceRecord, origin = ""): string {
       }
     }
 
+    // Phone browsers have no wallet extension; the wallets' universal links open this page inside
+    // the wallet app, where the same Connect button works.
+    function showOpenInWallet() {
+      const box = document.getElementById("open-in-wallet");
+      if (!box) return;
+      const here = encodeURIComponent(location.href);
+      const ref = encodeURIComponent(location.origin);
+      document.getElementById("open-phantom").href = "https://phantom.app/ul/browse/" + here + "?ref=" + ref;
+      document.getElementById("open-solflare").href = "https://solflare.com/ul/v1/browse/" + here + "?ref=" + ref;
+      box.hidden = false;
+    }
+    const hasInjectedWallet = Boolean(window.phantom?.solana || window.solflare || window.backpack || window.solana);
+    if (!hasInjectedWallet && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) showOpenInWallet();
+
     if (connectBtn) {
       connectBtn.addEventListener("click", async () => {
         const provider = window.phantom?.solana || window.solflare || window.backpack || window.solana;
         if (!provider || typeof provider.connect !== "function") {
-          statusEl.innerHTML = '<div class="notice warn">No Solana browser wallet detected (Phantom, Solflare, or Backpack). Use Preview below to test token checks.</div>';
+          statusEl.innerHTML = '<div class="notice warn">This browser has no Solana wallet. On your phone, tap Open in Phantom or Open in Solflare: the page opens inside the wallet and you pay from there. No wallet yet? See the three steps below.</div>';
+          showOpenInWallet();
+          const guide = document.getElementById("no-wallet");
+          if (guide) guide.open = true;
           return;
         }
         try {
