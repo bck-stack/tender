@@ -30,6 +30,7 @@ import { findPaymentByMemo, payerSymbolFor, verifyInvoicePayment } from "./solan
 import { readWalletBalances, SOL_PAYMENT_HEADROOM, WRAPPED_SOL_MINT } from "./solana/walletBalances.js";
 import { renderSellerPage, replayableInvoice } from "./web/seller.js";
 import { renderPosPage, scalableSvg } from "./web/pos.js";
+import { renderBillPage, shareInvoiceId, splitAmounts } from "./web/bill.js";
 import { renderSvgToPng } from "./web/cardPng.js";
 import { renderHomeCardSvg, renderPayCardSvg } from "./web/ogCard.js";
 import { renderPrintableTagPage } from "./web/tag.js";
@@ -96,6 +97,17 @@ const CreateInvoiceBodySchema = z.object({
   settlementAsset: z.enum(["USDC", "EURC"]).default("USDC"),
   ttlMinutes: z.number().int().min(1).max(1440).default(30),
 });
+
+const CreateBillBodySchema = CreateInvoiceBodySchema.extend({
+  shares: z.number().int().min(2).max(20),
+  ttlMinutes: z.number().int().min(1).max(1440).default(120),
+});
+
+function makeBillId(): string {
+  const bytes = new Uint8Array(5);
+  crypto.getRandomValues(bytes);
+  return "bill_" + Array.from(bytes).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
 
 /** Base58, 32 to 44 characters: the shape of a Solana wallet address. */
 function isLikelySolanaAddress(value: string): boolean {
@@ -530,6 +542,89 @@ export function createTenderApp(deps: TenderDeps = {}) {
         }
       }
       return Response.json({ tokens: assessed });
+    }
+
+    if (request.method === "POST" && url.pathname === "/api/bills") {
+      try {
+        const parsed = CreateBillBodySchema.safeParse(await request.json());
+        if (!parsed.success) {
+          return Response.json({ error: "Enter a positive amount, description, valid Solana address and 2 to 20 people." }, { status: 400 });
+        }
+        const data = parsed.data;
+        const amounts = splitAmounts(data.fiatAmount, data.shares);
+        if (amounts.some((a) => !(a > 0))) {
+          return Response.json({ error: "The amount is too small to split that many ways." }, { status: 400 });
+        }
+        const walletCheck = await validateSellerWalletAddress(data.sellerAddress, { rpcUrl: env.SOLANA_RPC_URL, fetchFn: deps.fetchFn });
+        if (!walletCheck.ok) return Response.json({ error: walletCheck.error }, { status: 400 });
+        const cgClient = new CoinGeckoPricingClient({ mode: resolveMode(env), apiKey: env.COINGECKO_API_KEY, fetchFn: deps.fetchFn });
+        // One price for the whole bill, so every share uses the same rate.
+        const quote = await convertFiatToSettlement({
+          client: cgClient,
+          fiatAmount: data.fiatAmount,
+          fiatCurrency: data.fiatCurrency,
+          settlementAsset: data.settlementAsset,
+          nowMs: nowFn(),
+        });
+        const nowMs = nowFn();
+        const billId = makeBillId();
+        const base = data.description.trim().slice(0, 96);
+        const shares: InvoiceRecord[] = amounts.map((amt, i) => ({
+          id: shareInvoiceId(billId, i + 1),
+          createdAt: new Date(nowMs).toISOString(),
+          expiresAt: new Date(nowMs + data.ttlMinutes * 60_000).toISOString(),
+          fiatAmount: amt,
+          fiatCurrency: quote.fiatCurrency,
+          settlementAsset: quote.settlementAsset,
+          settlementAmount: Number(((quote.settlementAmount * amt) / data.fiatAmount).toFixed(6)),
+          usdAmount: Number(((quote.usdAmount * amt) / data.fiatAmount).toFixed(6)),
+          description: `${base} · share ${i + 1} of ${amounts.length}`,
+          sellerAddress: data.sellerAddress.trim(),
+          status: "pending",
+          paidAt: null,
+          txSignature: null,
+          payerMint: null,
+          payerSymbol: null,
+          payerAmount: null,
+          historicalFiatValue: null,
+          priceSourceUrl: quote.sourceUrl,
+          priceFetchedAt: quote.fetchedAt,
+        }));
+        for (const inv of shares) await store.create(inv);
+        return Response.json(
+          {
+            billId,
+            billUrl: `${url.origin}/bill/${billId}`,
+            qrSvgUrl: `${url.origin}/api/bills/${billId}/qr.svg`,
+            shares: shares.map((x) => ({ id: x.id, fiatAmount: x.fiatAmount, settlementAmount: x.settlementAmount })),
+            fiatAmount: data.fiatAmount,
+            fiatCurrency: quote.fiatCurrency,
+            settlementAsset: quote.settlementAsset,
+            settlementAmount: quote.settlementAmount,
+            priceFetchedAt: quote.fetchedAt,
+          },
+          { status: 201 }
+        );
+      } catch (err) {
+        captureError(err, "index.ts:bills", "warning");
+        if (err instanceof PricingError) return Response.json({ error: err.message, code: err.code }, { status: 400 });
+        return Response.json({ error: "Unable to create the bill right now." }, { status: 500 });
+      }
+    }
+
+    const billMatch = url.pathname.match(/^\/(?:bill|api\/bills)\/(bill_[a-f0-9]{10})(\/qr\.svg)?$/);
+    if (request.method === "GET" && billMatch) {
+      const shares: InvoiceRecord[] = [];
+      for (let n = 1; n <= 20; n++) {
+        const inv = await store.get(shareInvoiceId(billMatch[1], n), nowFn());
+        if (!inv) break;
+        shares.push(inv);
+      }
+      if (shares.length === 0) return notFound("pay");
+      if (billMatch[2]) {
+        return new Response(renderPaymentQrSvg(`${url.origin}/bill/${billMatch[1]}`), { status: 200, headers: { "Content-Type": "image/svg+xml; charset=utf-8" } });
+      }
+      return new Response(renderBillPage(billMatch[1], shares, url.origin), { status: 200, headers: { "Content-Type": "text/html; charset=utf-8" } });
     }
 
     if (request.method === "POST" && url.pathname === "/api/invoices") {

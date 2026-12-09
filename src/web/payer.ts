@@ -1,6 +1,7 @@
 import type { InvoiceRecord } from "../invoices/store.js";
 import { formatFiat, formatPricedUtc, formatSettlement } from "../pricing/format.js";
 import { TENDER_SHARED_CSS, tenderBrandBar } from "./seller.js";
+import { billIdOf } from "./bill.js";
 
 function esc(raw: string): string {
   return raw
@@ -67,7 +68,7 @@ export function renderPayerPage(inv: InvoiceRecord, origin = ""): string {
 </head>
 <body>
   <div class="wrap">
-    ${tenderBrandBar()}
+    ${billIdOf(inv.id) ? tenderBrandBar([[`/bill/${encodeURIComponent(billIdOf(inv.id) as string)}`, "Back to the bill"]]) : tenderBrandBar()}
     <main>
       <section class="card pay-hero">
         ${statusBadge}

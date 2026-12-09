@@ -265,9 +265,19 @@ export function renderSellerPage(opts: SellerPageOptions = {}): string {
             </div>
           </div>
 
-          <div class="field">
-            <label for="desc-input">What it's for</label>
-            <input id="desc-input" name="description" type="text" maxlength="120" placeholder="Logo design" required />
+          <div class="row">
+            <div class="field">
+              <label for="desc-input">What it's for</label>
+              <input id="desc-input" name="description" type="text" maxlength="120" placeholder="Logo design" required />
+            </div>
+            <div class="field">
+              <label for="split-input">Split the bill</label>
+              <select id="split-input" name="shares">
+                <option value="1">One payer</option>
+                ${Array.from({ length: 19 }, (_, i) => `<option value="${i + 2}">Split between ${i + 2} people</option>`).join("")}
+              </select>
+              <p class="hint">Everyone opens one link, picks a share and pays it with any token.</p>
+            </div>
           </div>
 
           <div class="row">
@@ -410,6 +420,49 @@ export function renderSellerPage(opts: SellerPageOptions = {}): string {
       const currency = LIVE_AMOUNTS[code] ? code : "USD";
       btn.disabled = true;
       if (hint) hint.textContent = "Pricing it with live CoinGecko data...";
+      const shares = Number(document.getElementById("split-input").value || "1");
+      if (shares > 1) {
+        try {
+          const res = await fetch("/api/bills", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ ...payload, shares }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            statusArea.innerHTML = '<div class="notice error" role="alert">' + esc(data.error || "Unable to create the bill.") + '</div>';
+            return;
+          }
+          statusArea.innerHTML = "";
+          const sym = CURRENCY_SYMBOLS[data.fiatCurrency] || (data.fiatCurrency + " ");
+          const money = (n) => sym + Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+          const msg = "Our bill: " + money(data.fiatAmount) + " split " + shares + " ways. Pick your share and pay with any Solana token: " + data.billUrl;
+          outputArea.innerHTML =
+            '<div class="card share">' +
+              '<div class="share-grid">' +
+                '<div class="share-qr"><img src="' + esc(data.qrSvgUrl) + '" alt="Bill QR code" width="220" height="220" /></div>' +
+                '<div class="share-main">' +
+                  '<p class="badge badge-pending">0 of ' + shares + ' paid</p>' +
+                  '<h2>Bill ready to share</h2>' +
+                  '<p class="share-amount">' + esc(money(data.fiatAmount)) + '</p>' +
+                  '<p class="hint" style="margin-top:4px;">' + shares + ' shares of about ' + esc(money(data.shares[0].fiatAmount)) + ' · ' + esc(formatPricedUtc(data.priceFetchedAt)) + ' · Data by CoinGecko API</p>' +
+                  '<div class="linkbox"><input id="pay-link" readonly value="' + esc(data.billUrl) + '" aria-label="Bill link" /><button type="button" id="copy-link-btn">Copy link</button></div>' +
+                  '<div class="actions"><a class="button" href="' + esc(data.billUrl) + '" target="_blank" rel="noreferrer">Open the bill</a></div>' +
+                  '<p class="share-to"><a href="https://wa.me/?text=' + encodeURIComponent(msg) + '" target="_blank" rel="noreferrer">Share to WhatsApp</a><a href="https://t.me/share/url?url=' + encodeURIComponent(data.billUrl) + '&text=' + encodeURIComponent(msg) + '" target="_blank" rel="noreferrer">Telegram</a></p>' +
+                '</div>' +
+              '</div>' +
+            '</div>';
+          document.getElementById("copy-link-btn").addEventListener("click", async () => {
+            try { await navigator.clipboard.writeText(data.billUrl); document.getElementById("copy-link-btn").textContent = "Copied!"; } catch {}
+          });
+        } catch (_err) {
+          statusArea.innerHTML = '<div class="notice error">Network error creating the bill. Please retry.</div>';
+        } finally {
+          btn.disabled = false;
+        }
+        return;
+      }
+
       try {
         const res = await fetch("/api/invoices", {
           method: "POST",
