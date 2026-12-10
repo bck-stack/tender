@@ -74,7 +74,7 @@ function getStore(env: Env, deps?: TenderDeps): InvoiceStore {
 
 function resolveMode(env: Env): CoinGeckoMode {
   const m = (env.COINGECKO_API_MODE || "").trim().toLowerCase();
-  if (m === "pro" && env.COINGECKO_API_KEY) return "pro";
+  if ((m === "pro" || m === "demo") && env.COINGECKO_API_KEY) return m;
   return env.COINGECKO_API_KEY ? "pro" : "public";
 }
 

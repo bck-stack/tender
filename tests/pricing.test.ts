@@ -128,3 +128,57 @@ describe("Tender Pricing", () => {
     expect(formatHumanDateUtc("2026-12-03T05:57:23.170Z")).toBe("3 Dec, 05:57 UTC");
   });
 });
+
+describe("CoinGecko Demo keys", () => {
+  const price = () => new Response(JSON.stringify({ "usd-coin": { usd: 1, eur: 0.92, last_updated_at: 1 } }), { status: 200 });
+
+  it("demo mode sends the key to api.coingecko.com with the demo header", async () => {
+    const seen: Array<{ url: string; headers: Record<string, string> }> = [];
+    const client = new CoinGeckoPricingClient({
+      mode: "demo",
+      apiKey: "CG-demo",
+      fetchFn: async (input, init) => {
+        seen.push({ url: String(input), headers: init?.headers as Record<string, string> });
+        return price();
+      },
+    });
+    const res = await client.getSimplePrice(["usd-coin"], ["EUR"]);
+    expect(seen[0].url.startsWith("https://api.coingecko.com/api/v3/simple/price?")).toBe(true);
+    expect(seen[0].headers["x-cg-demo-api-key"]).toBe("CG-demo");
+    expect(seen[0].headers["x-cg-pro-api-key"]).toBeUndefined();
+    expect(res.mode).toBe("demo");
+  });
+
+  it("a Demo key configured as pro switches to the demo root after CoinGecko's error 10010, once", async () => {
+    const seen: string[] = [];
+    const client = new CoinGeckoPricingClient({
+      mode: "pro",
+      apiKey: "CG-demo",
+      sleepFn: async () => {},
+      fetchFn: async (input) => {
+        const url = String(input);
+        seen.push(url);
+        if (url.startsWith("https://pro-api.coingecko.com/")) {
+          return new Response(JSON.stringify({ status: { error_code: 10010, error_message: "Invalid API Key. Wrong key type." } }), { status: 401 });
+        }
+        return price();
+      },
+    });
+    expect((await client.getSimplePrice(["usd-coin"], ["EUR"])).mode).toBe("demo");
+    expect((await client.getSimplePrice(["usd-coin"], ["EUR"])).mode).toBe("demo");
+    expect(seen.filter((u) => u.startsWith("https://pro-api.coingecko.com/"))).toHaveLength(1);
+  });
+
+  it("other client errors still fail and carry CoinGecko's error code", async () => {
+    const client = new CoinGeckoPricingClient({
+      mode: "pro",
+      apiKey: "CG-x",
+      sleepFn: async () => {},
+      fetchFn: async () => new Response(JSON.stringify({ status: { error_code: 10005 } }), { status: 403 }),
+    });
+    const err = await client.getSimplePrice(["usd-coin"], ["EUR"]).catch((e) => e);
+    expect(err).toBeInstanceOf(PricingError);
+    expect(err.cgErrorCode).toBe(10005);
+    expect(err.message).toBe("CoinGecko HTTP 403 (error 10005)");
+  });
+});

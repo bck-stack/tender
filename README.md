@@ -24,7 +24,7 @@ Latest verified test output:
 
 ```text
 Test Files  21 passed (21)
-     Tests  147 passed (147)
+     Tests  150 passed (150)
 ```
 
 ## Quick start
@@ -36,7 +36,7 @@ npm test
 npm run dev
 ```
 
-Open `http://localhost:8787`, create a payment link, open `/pay/<id>` to preview payer token liquidity checks and quotes, or open `/dashboard?seller=<your wallet>` to view that wallet's payments and export CSV (the dashboard lists nothing until a wallet address is entered).
+Without a key Tender prices from CoinGecko's public API; with one, set `COINGECKO_API_KEY` in `.env` (a free Demo key: also `COINGECKO_API_MODE=demo`). Open `http://localhost:8787`, create a payment link, open `/pay/<id>` to preview payer token liquidity checks and quotes, or open `/dashboard?seller=<your wallet>` to view that wallet's payments and export CSV (the dashboard lists nothing until a wallet address is entered).
 
 ## How Coingecko API is used
 

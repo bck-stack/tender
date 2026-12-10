@@ -1,5 +1,9 @@
 import { captureError } from "../observability.js";
-export type CoinGeckoMode = "pro" | "public";
+/** "pro": paid key on pro-api.coingecko.com; "demo": free Demo key on api.coingecko.com. */
+export type CoinGeckoMode = "pro" | "demo" | "public";
+
+/** CoinGecko's answer to a Demo key sent to the Pro root URL ("Wrong key type"). */
+export const WRONG_KEY_TYPE_PRO_ROOT = 10010;
 
 export interface FetchedData<T> {
   value: T;
@@ -12,7 +16,9 @@ export interface FetchedData<T> {
 export class PricingError extends Error {
   constructor(
     message: string,
-    readonly code: "UNSUPPORTED_CURRENCY" | "STALE_PRICE" | "NO_POOLS" | "API_ERROR"
+    readonly code: "UNSUPPORTED_CURRENCY" | "STALE_PRICE" | "NO_POOLS" | "API_ERROR",
+    /** CoinGecko's own status.error_code from the response body, when it sent one. */
+    readonly cgErrorCode?: number
   ) {
     super(message);
     this.name = "PricingError";
@@ -25,6 +31,8 @@ export class CoinGeckoPricingClient {
   private readonly fetchFn: typeof fetch;
   private readonly maxRetries: number;
   private readonly sleepFn: (ms: number) => Promise<void>;
+  /** Set when CoinGecko says the key is a Demo key (or the mode says so): api.coingecko.com from then on. */
+  private demoKey: boolean;
 
   constructor(options: {
     mode: CoinGeckoMode;
@@ -35,6 +43,7 @@ export class CoinGeckoPricingClient {
   }) {
     this.mode = options.mode;
     this.apiKey = (options.apiKey || "").trim();
+    this.demoKey = options.mode === "demo";
     // Arrow wrapper avoids Cloudflare Workers `Illegal invocation` on bare fetch
     this.fetchFn = options.fetchFn || ((input, init) => fetch(input, init));
     this.maxRetries = options.maxRetries ?? 2;
@@ -42,6 +51,13 @@ export class CoinGeckoPricingClient {
   }
 
   private resolve(v3Path: string): { url: string; headers: Record<string, string>; mode: CoinGeckoMode } {
+    if (this.demoKey && this.apiKey) {
+      return {
+        url: `https://api.coingecko.com/api/v3${v3Path}`,
+        headers: { "x-cg-demo-api-key": this.apiKey, Accept: "application/json" },
+        mode: "demo",
+      };
+    }
     if (this.mode === "pro" && this.apiKey) {
       return {
         url: `https://pro-api.coingecko.com/api/v3${v3Path}`,
@@ -64,6 +80,20 @@ export class CoinGeckoPricingClient {
   }
 
   async request<T>(v3Path: string): Promise<FetchedData<T>> {
+    try {
+      return await this.requestRouted<T>(v3Path);
+    } catch (err) {
+      // A free Demo key configured as "pro": CoinGecko names the problem (error 10010), so the
+      // rest of this client uses the Demo root URL and header instead of failing every request.
+      if (err instanceof PricingError && err.cgErrorCode === WRONG_KEY_TYPE_PRO_ROOT && !this.demoKey && this.apiKey) {
+        this.demoKey = true;
+        return this.requestRouted<T>(v3Path);
+      }
+      throw err;
+    }
+  }
+
+  private async requestRouted<T>(v3Path: string): Promise<FetchedData<T>> {
     const { url, headers, mode } = this.resolve(v3Path);
     let lastErr: Error | null = null;
     for (let attempt = 0; attempt <= this.maxRetries; attempt++) {
@@ -81,7 +111,19 @@ export class CoinGeckoPricingClient {
           throw new PricingError(`CoinGecko HTTP ${res.status}`, "API_ERROR");
         }
         if (!res.ok) {
-          throw new PricingError(`CoinGecko HTTP ${res.status}`, "API_ERROR");
+          const body = await res.text().catch(() => "");
+          let cgErrorCode: number | undefined;
+          try {
+            const code = (JSON.parse(body) as { status?: { error_code?: unknown } })?.status?.error_code;
+            if (typeof code === "number") cgErrorCode = code;
+          } catch {
+            // not JSON: keep the HTTP status only
+          }
+          throw new PricingError(
+            `CoinGecko HTTP ${res.status}${cgErrorCode !== undefined ? ` (error ${cgErrorCode})` : ""}`,
+            "API_ERROR",
+            cgErrorCode
+          );
         }
         const raw = await res.text();
         return {
