@@ -3,6 +3,12 @@ main = "src/index.ts"
 compatibility_date = "2025-02-14"
 compatibility_flags = ["nodejs_compat"]
 
+# The share-card renderer imports its fonts; vercel/build.mjs loads them as binary, wrangler as Data.
+[[rules]]
+type = "Data"
+globs = ["**/*.ttf"]
+fallthrough = true
+
 [[d1_databases]]
 binding = "TENDER_DB"
 database_name = "tender-db"
