@@ -59,6 +59,7 @@ export function renderPayerPage(inv: InvoiceRecord, origin = ""): string {
     .facts dt { color: var(--muted); }
     .facts dd { margin: 0; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; min-width: 0; overflow-wrap: anywhere; }
     .facts dd.addr { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-weight: 500; font-size: 0.85rem; display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; flex-wrap: wrap; }
+    .facts dd.addr .shop { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-weight: 600; }
     .copy-addr { background: #fff; color: var(--brand); border: 1px solid var(--field); border-radius: 999px; padding: 2px 9px; font-size: 0.76rem; font-weight: 650; line-height: 1.4; }
     .copy-addr:hover { background: var(--brand-soft); border-color: var(--brand); color: var(--brand); }
     .tech-details { margin-top: 12px; font-size: 0.84rem; color: var(--muted); }
@@ -95,7 +96,7 @@ export function renderPayerPage(inv: InvoiceRecord, origin = ""): string {
         <dl class="facts">
           <div><dt>Seller receives</dt><dd>${esc(settleDisplay)}</dd></div>
           <div><dt>Pay with</dt><dd>Any Solana token</dd></div>
-          <div><dt>To</dt><dd class="addr" title="${esc(inv.sellerAddress)}">${shopName ? `<span style="font-family:inherit;font-weight:600;">${esc(shopName)}</span> ` : ""}<span>${esc(shortSeller)}</span><button type="button" id="copy-seller-btn" class="copy-addr" data-addr="${esc(inv.sellerAddress)}" aria-label="Copy full wallet address">Copy</button></dd></div>
+          <div><dt>To</dt><dd class="addr" title="${esc(inv.sellerAddress)}">${shopName ? `<span class="shop">${esc(shopName)}</span> ` : ""}<span>${esc(shortSeller)}</span><button type="button" id="copy-seller-btn" class="copy-addr" data-addr="${esc(inv.sellerAddress)}" aria-label="Copy full wallet address">Copy</button></dd></div>
         </dl>
         <p class="priced">${esc(formatPricedUtc(inv.priceFetchedAt))} · Data by CoinGecko API</p>
       </section>
