@@ -202,7 +202,7 @@ export function renderPosPage(inv: InvoiceRecord, links: InvoiceShareLinks): str
   </div>
 
   <div class="done" role="status" aria-live="assertive">
-    <svg class="check" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="48"/><path d="M28 52 L44 67 L73 36"/></svg>
+    <svg class="check" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46"/><path d="M28 52 L44 67 L73 36"/></svg>
     ${inv.description ? `<p class="paid-what">${esc(inv.description)}</p>` : ""}
     <p class="paid-amount" style="--chars:${fiat.length + 5}">Paid ${esc(fiat)}</p>
     <p class="paid-with" id="paid-with">${
