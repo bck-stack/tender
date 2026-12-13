@@ -78,6 +78,54 @@ describe("Seller dashboard and receipts", () => {
     expect(recHtml).toContain("swapped on Jupiter inside the same transaction; Tender never holds your money");
   });
 
+  it("formats receipt seller address and tx signature cleanly with Copy and Explorer link, keeps dashboard tx nowrap, and supports hideExpired", async () => {
+    const fetchFn: typeof fetch = async (input) => {
+      const url = String(input);
+      if (url.includes("/supported_vs_currencies")) return new Response(JSON.stringify(loadBody("supported_vs_currencies.json")), { status: 200 });
+      if (url.includes("/simple/price")) return new Response(JSON.stringify(loadBody("fiat_8_currencies.json")), { status: 200 });
+      if (url.includes("/history")) return new Response(JSON.stringify(loadBody("history_usdc.json")), { status: 200 });
+      return new Response("not found", { status: 404 });
+    };
+    const seller = Keypair.generate().publicKey.toBase58();
+    const store = new MemoryInvoiceStore();
+    let now = Date.parse("2026-12-10T10:00:00Z");
+    const app = createTenderApp({
+      store,
+      fetchFn,
+      nowFn: () => now,
+      verifyPayment: async () => ({ ok: true as const, payerAddress: "Payer111", payerMint: "So11111111111111111111111111111111111111112", payerAmount: 0.1, blockTime: null }),
+    });
+    const mk = async (desc: string) => {
+      const r = await app(new Request("http://localhost/api/invoices", { method: "POST", body: JSON.stringify({ fiatAmount: 10, fiatCurrency: "USD", description: desc, sellerAddress: seller }) }), {});
+      return ((await r.json()) as { invoice: { id: string } }).invoice.id;
+    };
+    const expiredId = await mk("Old coffee");
+    now += 60 * 60 * 1000; // expire first invoice
+    const paidId = await mk("Fresh coffee");
+    const sig = "5KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK";
+    await app(new Request(`http://localhost/api/invoices/${paidId}/confirm`, { method: "POST", body: JSON.stringify({ txSignature: sig, payerMint: "So11111111111111111111111111111111111111112", payerSymbol: "SOL" }) }), {});
+
+    const recHtml = await (await app(new Request(`http://localhost/receipt/${paidId}`), {})).text();
+    expect(recHtml).toContain(`${seller.slice(0, 4)}…${seller.slice(-4)}`);
+    expect(recHtml).toContain(`title="${seller}"`);
+    expect(recHtml).toContain("copy-seller-btn");
+    expect(recHtml).toContain(`${sig.slice(0, 8)}…${sig.slice(-8)}`);
+    expect(recHtml).toContain("View on Solana Explorer");
+
+    const dashAll = await (await app(new Request(`http://localhost/dashboard?seller=${seller}`), {})).text();
+    expect(dashAll).toContain("Old coffee");
+    expect(dashAll).toContain("Fresh coffee");
+    expect(dashAll).toContain("Hide expired");
+    expect(dashAll).toContain("white-space:nowrap");
+    expect(dashAll).toContain(`${sig.slice(0, 10)}…`);
+
+    const dashHidden = await (await app(new Request(`http://localhost/dashboard?seller=${seller}&hideExpired=1`), {})).text();
+    expect(dashHidden).not.toContain("Old coffee");
+    expect(dashHidden).toContain("Fresh coffee");
+    expect(dashHidden).toMatch(/name="hideExpired"[^>]*checked/);
+    expect(dashHidden).toContain(`value="${seller}"`);
+  });
+
   it("renders newcomer seller onboarding with searchable currencies & Data by CoinGecko API", async () => {
     const fetchFn: typeof fetch = async (input) => {
       if (String(input).includes("/supported_vs_currencies")) {

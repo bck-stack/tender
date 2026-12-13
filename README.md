@@ -24,7 +24,7 @@ Latest verified test output:
 
 ```text
 Test Files  21 passed (21)
-     Tests  151 passed (151)
+     Tests  153 passed (153)
 ```
 
 ## Quick start
@@ -65,6 +65,12 @@ Every price display carries the `Data by CoinGecko API` attribution.
 
 ## Screenshots
 
+![Seller form (desktop)](docs/screenshots/seller-desktop.png)
+![Payer checkout (mobile 375px)](docs/screenshots/payer-mobile.png)
+![Seller dashboard (desktop)](docs/screenshots/dashboard-desktop.png)
+![Counter screen — paid (desktop)](docs/screenshots/counter-paid-desktop.png)
+![Split the bill (desktop)](docs/screenshots/bill-split-desktop.png)
+
 - [Seller form (desktop)](docs/screenshots/seller-desktop.png)
 - [Seller form (mobile 375px)](docs/screenshots/seller-mobile.png)
 - [Payer checkout (desktop)](docs/screenshots/payer-desktop.png)
@@ -72,6 +78,8 @@ Every price display carries the `Data by CoinGecko API` attribution.
 - [Seller dashboard (desktop)](docs/screenshots/dashboard-desktop.png)
 - [Seller dashboard (mobile 375px)](docs/screenshots/dashboard-mobile.png)
 - [Payment receipt (mobile 375px)](docs/screenshots/receipt-mobile.png)
+- [Counter screen — paid (desktop)](docs/screenshots/counter-paid-desktop.png)
+- [Split the bill (desktop)](docs/screenshots/bill-split-desktop.png)
 
 ## Honest Limits
 

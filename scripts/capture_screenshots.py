@@ -13,6 +13,7 @@ from playwright.sync_api import sync_playwright
 BASE_URL = (sys.argv[1] if len(sys.argv) > 1 else "https://tender-invoice.vercel.app").rstrip("/")
 OUT_DIR = Path(__file__).resolve().parent.parent / "docs" / "screenshots"
 SAMPLE_RECEIPT_ID = "inv_fde6f11e56"
+SAMPLE_BILL_ID = "bill_bd49eb324e"
 SAMPLE_SELLER = "HrpmL7EYtaW7UAG6ix1WbpnaTZpmj2BVtVyBRAhJ7kYg"
 
 
@@ -39,23 +40,36 @@ def create_demo_invoice(base_url: str) -> str:
 def main() -> None:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     pay_id = create_demo_invoice(BASE_URL)
+    # (filename, path, mode, full_page)
     targets = [
-        ("seller-desktop.png", "/", (1280, 900), True),
-        ("seller-mobile.png", "/", (375, 812), True),
-        ("payer-desktop.png", f"/pay/{pay_id}", (1280, 900), True),
-        ("payer-mobile.png", f"/pay/{pay_id}", (375, 812), True),
-        ("dashboard-desktop.png", f"/dashboard?seller={SAMPLE_SELLER}", (1280, 900), True),
-        ("dashboard-mobile.png", f"/dashboard?seller={SAMPLE_SELLER}", (375, 812), True),
-        ("receipt-mobile.png", f"/receipt/{SAMPLE_RECEIPT_ID}", (375, 812), True),
+        ("seller-desktop.png", "/", "desktop", True),
+        ("seller-mobile.png", "/", "mobile", True),
+        ("payer-desktop.png", f"/pay/{pay_id}", "desktop", True),
+        ("payer-mobile.png", f"/pay/{pay_id}", "mobile", True),
+        ("dashboard-desktop.png", f"/dashboard?seller={SAMPLE_SELLER}&hideExpired=1", "desktop", True),
+        ("dashboard-mobile.png", f"/dashboard?seller={SAMPLE_SELLER}&hideExpired=1", "mobile", True),
+        ("receipt-mobile.png", f"/receipt/{SAMPLE_RECEIPT_ID}", "mobile", True),
+        ("counter-paid-desktop.png", f"/pos/{SAMPLE_RECEIPT_ID}", "desktop", True),
+        ("bill-split-desktop.png", f"/bill/{SAMPLE_BILL_ID}", "desktop", True),
     ]
     with sync_playwright() as p:
         browser = p.chromium.launch()
-        for filename, path, (width, height), full_page in targets:
-            ctx = browser.new_context(
-                viewport={"width": width, "height": height},
-                locale="en-US",
-                timezone_id="UTC",
-            )
+        iphone = dict(p.devices["iPhone 13"])
+        iphone.pop("default_browser_type", None)
+        iphone["viewport"] = {"width": 375, "height": 812}
+        for filename, path, mode, full_page in targets:
+            if mode == "mobile":
+                ctx = browser.new_context(
+                    **iphone,
+                    locale="en-US",
+                    timezone_id="UTC",
+                )
+            else:
+                ctx = browser.new_context(
+                    viewport={"width": 1280, "height": 900},
+                    locale="en-US",
+                    timezone_id="UTC",
+                )
             page = ctx.new_page()
             page.goto(f"{BASE_URL}{path}", wait_until="networkidle", timeout=45000)
             page.wait_for_timeout(500)

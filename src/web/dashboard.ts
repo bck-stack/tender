@@ -1,6 +1,7 @@
 import type { InvoiceRecord } from "../invoices/store.js";
 import { formatFiat, formatHumanDateUtc, formatPricedUtc, formatSettlement, formatTokenAmount } from "../pricing/format.js";
 import { TENDER_SHARED_CSS, tenderBrandBar } from "./seller.js";
+import { COPY_ADDR_CSS, COPY_ADDR_SCRIPT, shortAddress } from "./payer.js";
 
 function esc(raw: string): string {
   return raw
@@ -88,7 +89,8 @@ export function renderDashboardPage(
   invoices: InvoiceRecord[],
   sellerFilter: string,
   monthFilter = "",
-  defaultMonth = ""
+  defaultMonth = "",
+  hideExpired = false
 ): string {
   const activeMonth = /^\d{4}-\d{2}$/.test(monthFilter.trim())
     ? monthFilter.trim()
@@ -105,14 +107,18 @@ export function renderDashboardPage(
   monthParams.set("month", activeMonth);
   const downloadMonthHref = `/api/dashboard/export.csv?${monthParams.toString()}`;
 
-  const rowsHtml = invoices
+  const visibleInvoices = hideExpired
+    ? invoices.filter((inv) => inv.status !== "expired")
+    : invoices;
+
+  const rowsHtml = visibleInvoices
     .map((inv) => {
       const hist =
         inv.historicalFiatValue != null
           ? formatFiat(inv.historicalFiatValue, inv.fiatCurrency)
           : "—";
       const txCell = inv.txSignature
-        ? `<a class="mono" href="https://explorer.solana.com/tx/${esc(inv.txSignature)}" target="_blank" rel="noreferrer">${esc(inv.txSignature.slice(0, 10))}...</a>`
+        ? `<a class="mono" style="white-space:nowrap;" href="https://explorer.solana.com/tx/${esc(inv.txSignature)}" target="_blank" rel="noreferrer">${esc(inv.txSignature.slice(0, 10))}…</a>`
         : "—";
       return `<tr>
         <td><a class="mono" href="/receipt/${esc(inv.id)}">${esc(inv.id)}</a></td>
@@ -121,7 +127,7 @@ export function renderDashboardPage(
         <td class="mono">${esc(formatFiat(inv.fiatAmount, inv.fiatCurrency))}<div class="hint">${esc(formatPricedUtc(inv.priceFetchedAt))}</div></td>
         <td class="mono">${esc(formatSettlement(inv.settlementAmount, inv.settlementAsset))}</td>
         <td class="mono">${esc(hist)}</td>
-        <td>${txCell}</td>
+        <td style="white-space:nowrap;">${txCell}</td>
       </tr>`;
     })
     .join("");
@@ -146,6 +152,8 @@ export function renderDashboardPage(
     .stat span { display: block; font-size: 0.8rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; font-weight: 700; }
     .stat strong { display: block; margin-top: 4px; font-size: 1.45rem; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
     .sub .mono { font-size: 0.86rem; }
+    .hide-exp { display: inline-flex; align-items: center; gap: 6px; font-size: 0.9rem; font-weight: 600; color: var(--muted); white-space: nowrap; padding: 0 4px; margin: 0; }
+    .hide-exp input { width: auto; margin: 0; }
   </style>
 </head>
 <body>
@@ -169,19 +177,20 @@ export function renderDashboardPage(
 
     <main>
       <section class="card">
-        <form method="get" action="/dashboard" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px;align-items:stretch;">
+        <form method="get" action="/dashboard" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px;align-items:center;">
           <label for="seller-filter" style="position:absolute;left:-9999px;">Filter by seller Solana address</label>
           <input id="seller-filter" name="seller" type="text" value="${esc(sellerFilter)}" placeholder="Your Solana wallet address" style="flex:1;min-width:200px;" />
           <label for="month-filter" style="position:absolute;left:-9999px;">Filter by month (YYYY-MM)</label>
           <input id="month-filter" name="month" type="month" value="${esc(monthFilter)}" style="width:170px;" />
+          <label class="hide-exp"><input id="hide-expired" name="hideExpired" type="checkbox" value="1"${hideExpired ? " checked" : ""} /> Hide expired</label>
           <button type="submit">Filter</button>
         </form>
 
         ${
           !sellerFilter
             ? `<div class="notice">Paste the Solana wallet you receive payments to and press Filter to see its payment links, what each payment was worth when it landed, and a CSV for your accounts. Payments on Solana are public, so anyone with the address can look it up on a block explorer too.</div>`
-            : invoices.length === 0
-            ? `<div class="notice">No payment links for this wallet yet. <a href="/">Create your first payment link</a>.</div>`
+            : visibleInvoices.length === 0
+            ? `<div class="notice">${invoices.length > 0 && hideExpired ? "No active or paid payment links match this filter (expired links are hidden)." : `No payment links for this wallet yet. <a href="/">Create your first payment link</a>.`}</div>`
             : `<div class="table-wrap"><table>
                 <thead>
                   <tr>
@@ -233,7 +242,9 @@ export function renderReceiptPage(inv: InvoiceRecord): string {
     .receipt dt { color: var(--muted); font-size: 0.92rem; flex: none; }
     .receipt dd { margin: 0; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; min-width: 0; overflow-wrap: anywhere; }
     .receipt dd small { display: block; font-weight: 400; color: var(--muted); font-size: 0.8rem; }
-    .receipt dd.addr { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-weight: 500; font-size: 0.84rem; }
+    .receipt dd.addr { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-weight: 500; font-size: 0.84rem; display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; flex-wrap: wrap; }
+    .receipt dd.addr .tx-link { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-weight: 600; font-size: 0.82rem; white-space: nowrap; }
+    ${COPY_ADDR_CSS}
     .receipt .how { margin: 0; padding: 14px 24px 22px; font-size: 0.86rem; color: var(--muted); background: #faf9f6; border-top: 1px solid var(--border); }
     .receipt .cta { padding: 0 24px 24px; }
     @media print { .brandbar, footer, .no-print { display: none; } body { background: #fff; } .card { box-shadow: none; } }
@@ -264,10 +275,10 @@ export function renderReceiptPage(inv: InvoiceRecord): string {
               : `<div><dt>Seller receives</dt><dd>${esc(formatSettlement(inv.settlementAmount, inv.settlementAsset))}</dd></div>`
           }
           <div><dt>Requested</dt><dd>${esc(formatFiat(inv.fiatAmount, inv.fiatCurrency))}<small>${esc(formatPricedUtc(inv.priceFetchedAt))} · Data by CoinGecko API</small></dd></div>
-          <div><dt>Seller</dt><dd class="addr">${esc(inv.sellerAddress)}</dd></div>
+          <div><dt>Seller</dt><dd class="addr" title="${esc(inv.sellerAddress)}"><span>${esc(shortAddress(inv.sellerAddress, 4, 4))}</span><button type="button" id="copy-seller-btn" class="copy-addr no-print" data-addr="${esc(inv.sellerAddress)}" aria-label="Copy full wallet address">Copy</button></dd></div>
           ${
-            inv.status === "paid"
-              ? `<div><dt>Solana transaction</dt><dd class="addr"><a href="https://explorer.solana.com/tx/${esc(inv.txSignature || "")}" target="_blank" rel="noreferrer">${esc(inv.txSignature || "")}</a></dd></div>`
+            inv.status === "paid" && inv.txSignature
+              ? `<div><dt>Solana transaction</dt><dd class="addr" title="${esc(inv.txSignature)}"><span>${esc(shortAddress(inv.txSignature, 8, 8))}</span><a class="tx-link" href="https://explorer.solana.com/tx/${esc(inv.txSignature)}" target="_blank" rel="noreferrer">View on Solana Explorer</a></dd></div>`
               : ""
           }
           <div><dt>Receipt number</dt><dd class="addr">${esc(inv.id)}</dd></div>
@@ -288,6 +299,9 @@ export function renderReceiptPage(inv: InvoiceRecord): string {
       <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">Data by CoinGecko API</a>
     </footer>
   </div>
+  <script>
+    ${COPY_ADDR_SCRIPT}
+  </script>
 </body>
 </html>`;
 }

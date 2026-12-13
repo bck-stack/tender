@@ -349,11 +349,12 @@ export function createTenderApp(deps: TenderDeps = {}) {
     if (request.method === "GET" && url.pathname === "/dashboard") {
       const seller = (url.searchParams.get("seller") || "").trim();
       const month = (url.searchParams.get("month") || "").trim();
+      const hideExpired = url.searchParams.get("hideExpired") === "1" || url.searchParams.get("hideExpired") === "true";
       const currentMonth = new Date(nowFn()).toISOString().slice(0, 7);
       const invoices = isLikelySolanaAddress(seller)
         ? filterInvoicesByMonth(await store.listBySeller(seller, nowFn()), month)
         : [];
-      return new Response(renderDashboardPage(invoices, seller, month, currentMonth), {
+      return new Response(renderDashboardPage(invoices, seller, month, currentMonth, hideExpired), {
         status: 200,
         headers: { "Content-Type": "text/html; charset=utf-8" },
       });

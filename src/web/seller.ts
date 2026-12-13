@@ -294,6 +294,14 @@ export function renderSellerPage(opts: SellerPageOptions = {}): string {
                 <button id="connect-wallet-btn" type="button" class="secondary">Connect wallet</button>
                 ${sampleValid ? `<button id="sample-wallet-btn" type="button" class="secondary">Just trying it? Use a sample wallet</button>` : ""}
               </div>
+              <details id="seller-no-wallet" style="margin-top:10px;">
+                <summary><strong>No crypto wallet yet?</strong> Get a receiving address in three steps</summary>
+                <ol class="hint" style="margin:8px 0 0 18px;padding:0;line-height:1.6;">
+                  <li>Install <a href="https://phantom.com/download" target="_blank" rel="noreferrer">Phantom</a> or <a href="https://solflare.com/download" target="_blank" rel="noreferrer">Solflare</a> on your phone or browser (free, two minutes).</li>
+                  <li>Open the app, tap <strong>Receive</strong>, and copy your Solana address.</li>
+                  <li>Paste that address into the box above and create your payment link. Payments arrive straight in your wallet as USDC or EURC.</li>
+                </ol>
+              </details>
             </div>
             <div class="field">
               <label for="asset-input">Receive as</label>

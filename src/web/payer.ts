@@ -12,11 +12,26 @@ function esc(raw: string): string {
     .replace(/'/g, "&#39;");
 }
 
-export function shortAddress(address: string): string {
+export function shortAddress(address: string, head = 4, tail = 4): string {
   const clean = String(address || "").trim();
-  if (clean.length <= 11) return clean;
-  return `${clean.slice(0, 4)}…${clean.slice(-4)}`;
+  if (clean.length <= head + tail + 3) return clean;
+  return `${clean.slice(0, head)}…${clean.slice(-tail)}`;
 }
+
+export const COPY_ADDR_CSS = `.copy-addr { background: #fff; color: var(--brand); border: 1px solid var(--field); border-radius: 999px; padding: 2px 9px; font-size: 0.76rem; font-weight: 650; line-height: 1.4; }
+    .copy-addr:hover { background: var(--brand-soft); border-color: var(--brand); color: var(--brand); }`;
+
+export const COPY_ADDR_SCRIPT = `const copySellerBtn = document.getElementById("copy-seller-btn");
+    if (copySellerBtn) {
+      copySellerBtn.addEventListener("click", async () => {
+        const full = copySellerBtn.getAttribute("data-addr") || "";
+        try {
+          await navigator.clipboard.writeText(full);
+          copySellerBtn.textContent = "Copied";
+          setTimeout(() => { copySellerBtn.textContent = "Copy"; }, 1800);
+        } catch {}
+      });
+    }`;
 
 export function renderPayerPage(inv: InvoiceRecord, origin = ""): string {
   const fiatDisplay = formatFiat(inv.fiatAmount, inv.fiatCurrency);
@@ -60,8 +75,7 @@ export function renderPayerPage(inv: InvoiceRecord, origin = ""): string {
     .facts dd { margin: 0; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; min-width: 0; overflow-wrap: anywhere; }
     .facts dd.addr { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-weight: 500; font-size: 0.85rem; display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; flex-wrap: wrap; }
     .facts dd.addr .shop { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-weight: 600; }
-    .copy-addr { background: #fff; color: var(--brand); border: 1px solid var(--field); border-radius: 999px; padding: 2px 9px; font-size: 0.76rem; font-weight: 650; line-height: 1.4; }
-    .copy-addr:hover { background: var(--brand-soft); border-color: var(--brand); color: var(--brand); }
+    ${COPY_ADDR_CSS}
     .tech-details { margin-top: 12px; font-size: 0.84rem; color: var(--muted); }
     .tech-details summary { cursor: pointer; font-weight: 600; color: var(--muted); }
     .priced { margin: 12px 0 0; font-size: 0.8rem; color: var(--muted); text-align: center; }
@@ -408,17 +422,7 @@ export function renderPayerPage(inv: InvoiceRecord, origin = ""): string {
       if (lead) lead.textContent = "Open this page in Phantom or Solflare to see which tokens in your wallet can pay " + FIAT_DISPLAY + ". Any token is converted to " + SETTLE_ASSET + " automatically when you pay.";
     }
 
-    const copySellerBtn = document.getElementById("copy-seller-btn");
-    if (copySellerBtn) {
-      copySellerBtn.addEventListener("click", async () => {
-        const full = copySellerBtn.getAttribute("data-addr") || "";
-        try {
-          await navigator.clipboard.writeText(full);
-          copySellerBtn.textContent = "Copied";
-          setTimeout(() => { copySellerBtn.textContent = "Copy"; }, 1800);
-        } catch {}
-      });
-    }
+    ${COPY_ADDR_SCRIPT}
 
     if (connectBtn) {
       connectBtn.addEventListener("click", async () => {

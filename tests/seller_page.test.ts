@@ -78,4 +78,13 @@ describe("Seller page split option", () => {
     expect(html.indexOf('fetch("/api/bills"')).toBeGreaterThan(submit);
     expect(html).toContain('<option value="4">Split between 4 people</option>');
   });
+
+  it("offers a collapsed newcomer wallet guide on the seller form with Phantom and Solflare links", () => {
+    const html = renderSellerPage();
+    expect(html).toContain('id="seller-no-wallet"');
+    expect(html).toContain("No crypto wallet yet?");
+    expect(html).toContain("https://phantom.com/download");
+    expect(html).toContain("https://solflare.com/download");
+    expect(html).not.toMatch(/<details[^>]*id="seller-no-wallet"[^>]*open/);
+  });
 });
