@@ -14,6 +14,7 @@ export interface InvoiceRecord {
   settlementAmount: number;
   usdAmount: number;
   description: string;
+  sellerName?: string | null;
   sellerAddress: string;
   status: InvoiceStatus;
   paidAt: string | null;
@@ -214,6 +215,7 @@ interface D1Row {
   settlement_amount: number;
   usd_amount: number;
   description: string;
+  seller_name?: string | null;
   seller_address: string;
   status: string;
   paid_at: string | null;
@@ -237,6 +239,7 @@ function rowToRecord(r: D1Row): InvoiceRecord {
     settlementAmount: Number(r.settlement_amount),
     usdAmount: Number(r.usd_amount),
     description: r.description,
+    sellerName: r.seller_name ?? null,
     sellerAddress: r.seller_address,
     status: (r.status as InvoiceStatus) || "pending",
     paidAt: r.paid_at,
@@ -268,6 +271,7 @@ export class D1InvoiceStore implements InvoiceStore {
           settlement_amount REAL NOT NULL,
           usd_amount REAL NOT NULL,
           description TEXT NOT NULL,
+          seller_name TEXT,
           seller_address TEXT NOT NULL,
           status TEXT NOT NULL DEFAULT 'pending',
           paid_at TEXT,
@@ -286,6 +290,35 @@ export class D1InvoiceStore implements InvoiceStore {
 
   async create(inv: InvoiceRecord): Promise<void> {
     await this.ensureSchema();
+    const hasShopName = Boolean(inv.sellerName && inv.sellerName.trim());
+    if (hasShopName) {
+      await this.db
+        .prepare(
+          `INSERT INTO invoices (
+            id, created_at, expires_at, fiat_amount, fiat_currency,
+            settlement_asset, settlement_amount, usd_amount, description,
+            seller_name, seller_address, status, price_source_url, price_fetched_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        )
+        .bind(
+          inv.id,
+          inv.createdAt,
+          inv.expiresAt,
+          inv.fiatAmount,
+          inv.fiatCurrency,
+          inv.settlementAsset,
+          inv.settlementAmount,
+          inv.usdAmount,
+          inv.description,
+          inv.sellerName!.trim(),
+          inv.sellerAddress,
+          inv.status,
+          inv.priceSourceUrl,
+          inv.priceFetchedAt
+        )
+        .run();
+      return;
+    }
     await this.db
       .prepare(
         `INSERT INTO invoices (

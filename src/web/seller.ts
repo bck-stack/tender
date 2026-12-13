@@ -271,13 +271,19 @@ export function renderSellerPage(opts: SellerPageOptions = {}): string {
               <input id="desc-input" name="description" type="text" maxlength="120" placeholder="Logo design" required />
             </div>
             <div class="field">
-              <label for="split-input">Split the bill</label>
-              <select id="split-input" name="shares">
-                <option value="1">One payer</option>
-                ${Array.from({ length: 19 }, (_, i) => `<option value="${i + 2}">Split between ${i + 2} people</option>`).join("")}
-              </select>
-              <p class="hint">Everyone opens one link, picks a share and pays it with any token.</p>
+              <label for="shop-name-input">Shop name (optional)</label>
+              <input id="shop-name-input" name="sellerName" type="text" maxlength="60" placeholder="e.g. Harbor Coffee" />
+              <p class="hint">Shown as "Pay &lt;shop name&gt;" on the payment page.</p>
             </div>
+          </div>
+
+          <div class="field">
+            <label for="split-input">Split the bill</label>
+            <select id="split-input" name="shares">
+              <option value="1">One payer</option>
+              ${Array.from({ length: 19 }, (_, i) => `<option value="${i + 2}">Split between ${i + 2} people</option>`).join("")}
+            </select>
+            <p class="hint">Everyone opens one link, picks a share and pays it with any token.</p>
           </div>
 
           <div class="row">
@@ -453,10 +459,12 @@ export function renderSellerPage(opts: SellerPageOptions = {}): string {
       const btn = document.getElementById("create-btn");
       btn.disabled = true;
 
+      const shopName = (document.getElementById("shop-name-input")?.value || "").trim();
       const payload = {
         fiatAmount: Number(document.getElementById("amount-input").value),
         fiatCurrency: curSel.value,
         description: document.getElementById("desc-input").value.trim(),
+        ...(shopName ? { sellerName: shopName } : {}),
         sellerAddress: sellerInput.value.trim(),
         settlementAsset: document.getElementById("asset-input").value,
       };

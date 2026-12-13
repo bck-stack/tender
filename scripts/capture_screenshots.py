@@ -1,0 +1,69 @@
+"""Capture Tender documentation screenshots from the live site (en-US, UTC).
+
+Run after deploying UI changes (and applying migrations/0002_seller_name.sql):
+    python scripts/capture_screenshots.py https://tender-invoice.vercel.app
+"""
+
+import json
+import sys
+import urllib.request
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+
+BASE_URL = (sys.argv[1] if len(sys.argv) > 1 else "https://tender-invoice.vercel.app").rstrip("/")
+OUT_DIR = Path(__file__).resolve().parent.parent / "docs" / "screenshots"
+SAMPLE_RECEIPT_ID = "inv_fde6f11e56"
+SAMPLE_SELLER = "HrpmL7EYtaW7UAG6ix1WbpnaTZpmj2BVtVyBRAhJ7kYg"
+
+
+def create_demo_invoice(base_url: str) -> str:
+    payload = json.dumps({
+        "fiatAmount": 12.5,
+        "fiatCurrency": "EUR",
+        "description": "Two flat whites",
+        "sellerName": "Harbor Coffee",
+        "sellerAddress": SAMPLE_SELLER,
+        "settlementAsset": "USDC",
+    }).encode("utf-8")
+    req = urllib.request.Request(
+        f"{base_url}/api/invoices",
+        data=payload,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=20) as r:
+        data = json.loads(r.read().decode("utf-8"))
+    return data["invoice"]["id"]
+
+
+def main() -> None:
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    pay_id = create_demo_invoice(BASE_URL)
+    targets = [
+        ("seller-desktop.png", "/", (1280, 900), True),
+        ("seller-mobile.png", "/", (375, 812), True),
+        ("payer-desktop.png", f"/pay/{pay_id}", (1280, 900), True),
+        ("payer-mobile.png", f"/pay/{pay_id}", (375, 812), True),
+        ("dashboard-desktop.png", f"/dashboard?seller={SAMPLE_SELLER}", (1280, 900), True),
+        ("dashboard-mobile.png", f"/dashboard?seller={SAMPLE_SELLER}", (375, 812), True),
+        ("receipt-mobile.png", f"/receipt/{SAMPLE_RECEIPT_ID}", (375, 812), True),
+    ]
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        for filename, path, (width, height), full_page in targets:
+            ctx = browser.new_context(
+                viewport={"width": width, "height": height},
+                locale="en-US",
+                timezone_id="UTC",
+            )
+            page = ctx.new_page()
+            page.goto(f"{BASE_URL}{path}", wait_until="networkidle", timeout=45000)
+            page.wait_for_timeout(500)
+            page.screenshot(path=str(OUT_DIR / filename), full_page=full_page)
+            ctx.close()
+            print(f"saved {OUT_DIR / filename}")
+        browser.close()
+
+
+if __name__ == "__main__":
+    main()

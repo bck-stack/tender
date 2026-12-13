@@ -12,9 +12,23 @@ function esc(raw: string): string {
     .replace(/'/g, "&#39;");
 }
 
+export function shortAddress(address: string): string {
+  const clean = String(address || "").trim();
+  if (clean.length <= 11) return clean;
+  return `${clean.slice(0, 4)}…${clean.slice(-4)}`;
+}
+
 export function renderPayerPage(inv: InvoiceRecord, origin = ""): string {
   const fiatDisplay = formatFiat(inv.fiatAmount, inv.fiatCurrency);
   const settleDisplay = formatSettlement(inv.settlementAmount, inv.settlementAsset);
+  const shopName = (inv.sellerName || "").trim();
+  const shortSeller = shortAddress(inv.sellerAddress);
+  const headingVerb = inv.status === "paid" ? "Paid" : "Pay";
+  const headingPre = shopName ? `${headingVerb} ${shopName}` : headingVerb;
+  const pageTitle = shopName ? `Pay ${shopName} · ${fiatDisplay} — Tender` : `Pay ${fiatDisplay} — Tender`;
+  const ogTitle = shopName
+    ? `Pay ${shopName} · ${fiatDisplay}${inv.description ? ` · ${inv.description}` : ""}`
+    : `Pay ${fiatDisplay}${inv.description ? ` · ${inv.description}` : ""}`;
   const statusBadge = `<span id="status-badge" class="badge badge-${esc(inv.status)}">${esc(inv.status.toUpperCase())}</span>`;
   return `<!doctype html>
 <html lang="en">
@@ -23,10 +37,10 @@ export function renderPayerPage(inv: InvoiceRecord, origin = ""): string {
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Pay ${esc(fiatDisplay)} — Tender</title>
+  <title>${esc(pageTitle)}</title>
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="Pay ${esc(fiatDisplay)}${inv.description ? ` · ${esc(inv.description)}` : ""}" />
-  <meta property="og:description" content="Pay with any Solana token. Settles as ${esc(inv.settlementAsset)} to the seller." />
+  <meta property="og:title" content="${esc(ogTitle)}" />
+  <meta property="og:description" content="Pay with any Solana token. Converted to ${esc(inv.settlementAsset)} automatically." />
   ${origin ? `<meta property="og:url" content="${esc(origin)}/pay/${esc(encodeURIComponent(inv.id))}" />
   <meta property="og:image" content="${esc(origin)}/pay/${esc(encodeURIComponent(inv.id))}/card.png" />
   <meta property="og:image:width" content="1200" />
@@ -44,7 +58,11 @@ export function renderPayerPage(inv: InvoiceRecord, origin = ""): string {
     .facts div { display: flex; justify-content: space-between; gap: 16px; font-size: 0.92rem; }
     .facts dt { color: var(--muted); }
     .facts dd { margin: 0; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; min-width: 0; overflow-wrap: anywhere; }
-    .facts dd.addr { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-weight: 500; font-size: 0.85rem; }
+    .facts dd.addr { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-weight: 500; font-size: 0.85rem; display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; flex-wrap: wrap; }
+    .copy-addr { background: #fff; color: var(--brand); border: 1px solid var(--field); border-radius: 999px; padding: 2px 9px; font-size: 0.76rem; font-weight: 650; line-height: 1.4; }
+    .copy-addr:hover { background: var(--brand-soft); border-color: var(--brand); color: var(--brand); }
+    .tech-details { margin-top: 12px; font-size: 0.84rem; color: var(--muted); }
+    .tech-details summary { cursor: pointer; font-weight: 600; color: var(--muted); }
     .priced { margin: 12px 0 0; font-size: 0.8rem; color: var(--muted); text-align: center; }
     .checkout h2 { margin: 0; font-size: 1.1rem; }
     .checkout .lead { margin: 6px 0 0; color: var(--muted); font-size: 0.95rem; }
@@ -72,12 +90,12 @@ export function renderPayerPage(inv: InvoiceRecord, origin = ""): string {
     <main>
       <section class="card pay-hero">
         ${statusBadge}
-        <h1><span class="pre">${inv.status === "paid" ? "Paid" : "Pay"}</span>${esc(fiatDisplay)}</h1>
+        <h1><span class="pre">${esc(headingPre)}</span>${esc(fiatDisplay)}</h1>
         ${inv.description ? `<p class="what">${esc(inv.description)}</p>` : ""}
         <dl class="facts">
           <div><dt>Seller receives</dt><dd>${esc(settleDisplay)}</dd></div>
-          <div><dt>Pay with</dt><dd>Any liquid Solana token</dd></div>
-          <div><dt>To</dt><dd class="addr" title="${esc(inv.sellerAddress)}">${esc(inv.sellerAddress)}</dd></div>
+          <div><dt>Pay with</dt><dd>Any Solana token</dd></div>
+          <div><dt>To</dt><dd class="addr" title="${esc(inv.sellerAddress)}">${shopName ? `<span style="font-family:inherit;font-weight:600;">${esc(shopName)}</span> ` : ""}<span>${esc(shortSeller)}</span><button type="button" id="copy-seller-btn" class="copy-addr" data-addr="${esc(inv.sellerAddress)}" aria-label="Copy full wallet address">Copy</button></dd></div>
         </dl>
         <p class="priced">${esc(formatPricedUtc(inv.priceFetchedAt))} · Data by CoinGecko API</p>
       </section>
@@ -90,10 +108,10 @@ export function renderPayerPage(inv: InvoiceRecord, origin = ""): string {
             : `<section class="card checkout" id="checkout-card" aria-label="Connect wallet and select token">
                 <div id="wallet-box">
                   <h2>Pay from your wallet</h2>
-                  <p class="lead">Connect Phantom, Solflare, or Backpack (Wallet Standard) to see which tokens in your wallet can pay ${esc(fiatDisplay)}. Any token is swapped to ${esc(inv.settlementAsset)} inside the same payment.</p>
+                  <p class="lead">Connect Phantom, Solflare, or Backpack to see which tokens in your wallet can pay ${esc(fiatDisplay)}. Any token is converted to ${esc(inv.settlementAsset)} automatically when you pay.</p>
                   <div class="actions">
                     <button id="connect-btn" type="button" class="big">Connect Solana wallet</button>
-                    <button id="demo-tokens-btn" type="button" class="linkish">Preview token liquidity check</button>
+                    <button id="demo-tokens-btn" type="button" class="linkish">Preview with a sample wallet</button>
                   </div>
                   <div id="open-in-wallet" class="actions" hidden style="margin-top:10px;">
                     <a id="open-phantom" class="button" href="https://phantom.com/download" rel="noreferrer">Open in Phantom</a>
@@ -116,8 +134,13 @@ export function renderPayerPage(inv: InvoiceRecord, origin = ""): string {
       }
     </main>
 
+    <details class="tech-details">
+      <summary>Details</summary>
+      <p class="hint" style="margin:8px 0 0;">Non-custodial Solana settlement via Jupiter ExactOut swap, ATA creation if needed, and on-chain Memo receipt (<span class="mono">tender:${esc(inv.id)}</span>). Compatible with Wallet Standard wallets; quotes expire in 30s with a 3% slippage/price guard against CoinGecko.</p>
+    </details>
+
     <footer>
-      <span>Swapped on Jupiter inside the same transaction; Tender never holds your money.</span>
+      <span>Converted to ${esc(inv.settlementAsset)} automatically when you pay. Tender never holds your money.</span>
       <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">Data by CoinGecko API</a>
     </footer>
   </div>
@@ -238,7 +261,7 @@ export function renderPayerPage(inv: InvoiceRecord, origin = ""): string {
 
     async function assessTokens(balances) {
       if (!statusEl) return;
-      statusEl.innerHTML = '<div class="notice">Checking token prices and pool liquidity via CoinGecko...</div>';
+      statusEl.innerHTML = '<div class="notice">Checking your tokens with live CoinGecko prices...</div>';
       listEl.innerHTML = "";
       quoteEl.innerHTML = "";
       try {
@@ -309,12 +332,12 @@ export function renderPayerPage(inv: InvoiceRecord, origin = ""): string {
           '<div class="quote">' +
             '<p class="you-pay num">You pay <strong>' + esc(payStr) + '</strong> (≈ ' + esc(FIAT_DISPLAY) + ')</p>' +
             '<p class="hint" style="margin-top:4px;">Seller receives <strong class="num">' + esc(recStr) + '</strong></p>' +
-            '<p class="hint">Checked against CoinGecko live price (difference: ' + esc(q.priceGapPct) + '% — inside 3% safety guard) and pool liquidity · <span id="q-ttl">30s</span></p>' +
+            '<p class="hint">Checked against CoinGecko live price (difference: ' + esc(q.priceGapPct) + '% — inside 3% safety limit) · <span id="q-ttl">30s</span></p>' +
             '<div class="actions">' +
-              '<button type="button" id="sign-pay-btn" class="big"' + (connectedAddress ? '' : ' disabled') + '>Sign and pay</button>' +
+              '<button type="button" id="sign-pay-btn" class="big"' + (connectedAddress ? '' : ' disabled') + '>Confirm and pay</button>' +
               '<button type="button" id="refresh-quote-btn" class="secondary">Refresh quote</button>' +
             '</div>' +
-            (connectedAddress ? '' : '<p class="hint">Connect a Solana wallet above to sign this one-step settlement.</p>') +
+            (connectedAddress ? '' : '<p class="hint">Connect a Solana wallet above to pay.</p>') +
           '</div>';
 
         const ttlEl = document.getElementById("q-ttl");
@@ -381,7 +404,19 @@ export function renderPayerPage(inv: InvoiceRecord, origin = ""): string {
       const connect = document.getElementById("connect-btn");
       if (connect) connect.hidden = true;
       const lead = document.querySelector("#wallet-box .lead");
-      if (lead) lead.textContent = "Open this page in Phantom or Solflare to see which tokens in your wallet can pay " + FIAT_DISPLAY + ". Any token is swapped to " + SETTLE_ASSET + " inside the same payment.";
+      if (lead) lead.textContent = "Open this page in Phantom or Solflare to see which tokens in your wallet can pay " + FIAT_DISPLAY + ". Any token is converted to " + SETTLE_ASSET + " automatically when you pay.";
+    }
+
+    const copySellerBtn = document.getElementById("copy-seller-btn");
+    if (copySellerBtn) {
+      copySellerBtn.addEventListener("click", async () => {
+        const full = copySellerBtn.getAttribute("data-addr") || "";
+        try {
+          await navigator.clipboard.writeText(full);
+          copySellerBtn.textContent = "Copied";
+          setTimeout(() => { copySellerBtn.textContent = "Copy"; }, 1800);
+        } catch {}
+      });
     }
 
     if (connectBtn) {

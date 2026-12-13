@@ -134,4 +134,84 @@ describe("Payer UI", () => {
     expect(tJson.tokens[0].eligibility).toBe("risky_token");
     expect(tJson.tokens[0].statusLabel).toBe("Risky token (mint can still be changed)");
   });
+
+  it("shows a short seller address with full title and copy button, hides jargon outside Details, and supports optional shop name with escaping and length cap", async () => {
+    const sellerAddr = Keypair.generate().publicKey.toBase58();
+    const fetchFn: typeof fetch = async (input) => {
+      const url = String(input);
+      if (url.includes("/supported_vs_currencies")) return new Response(JSON.stringify(loadBody("supported_vs_currencies.json")), { status: 200 });
+      if (url.includes("/simple/price")) return new Response(JSON.stringify(loadBody("fiat_8_currencies.json")), { status: 200 });
+      return new Response("not found", { status: 404 });
+    };
+    const app = createTenderApp({ store: new MemoryInvoiceStore(), fetchFn });
+
+    // Rejects shop names longer than 60 characters
+    const tooLong = await app(
+      new Request("http://localhost/api/invoices", {
+        method: "POST",
+        body: JSON.stringify({
+          fiatAmount: 10,
+          fiatCurrency: "USD",
+          description: "Coffee",
+          sellerName: "A".repeat(61),
+          sellerAddress: sellerAddr,
+        }),
+      }),
+      {}
+    );
+    expect(tooLong.status).toBe(400);
+
+    // Creates invoice with optional shop name and escapes HTML safely
+    const withNameRes = await app(
+      new Request("http://localhost/api/invoices", {
+        method: "POST",
+        body: JSON.stringify({
+          fiatAmount: 12,
+          fiatCurrency: "EUR",
+          description: "Flat white",
+          sellerName: "Harbor <Cafe> & Co",
+          sellerAddress: sellerAddr,
+        }),
+      }),
+      {}
+    );
+    expect(withNameRes.status).toBe(201);
+    const { invoice: namedInv } = (await withNameRes.json()) as { invoice: { id: string; sellerName: string } };
+    expect(namedInv.sellerName).toBe("Harbor <Cafe> & Co");
+
+    const namedHtml = await (await app(new Request(`http://localhost/pay/${namedInv.id}`), {})).text();
+    const shortAddr = `${sellerAddr.slice(0, 4)}…${sellerAddr.slice(-4)}`;
+    expect(namedHtml).toContain("Pay Harbor &lt;Cafe&gt; &amp; Co");
+    expect(namedHtml).not.toContain("<Cafe>");
+    expect(namedHtml).toContain(`<span>${shortAddr}</span>`);
+    expect(namedHtml).toContain(`title="${sellerAddr}"`);
+    expect(namedHtml).toContain(`id="copy-seller-btn"`);
+    expect(namedHtml).toContain(`data-addr="${sellerAddr}"`);
+
+    // Technical jargon stays inside <details>, never in main visible copy
+    const visibleWithoutDetails = namedHtml
+      .replace(/<script[\s\S]*?<\/script>/g, "")
+      .replace(/<details class="tech-details"[\s\S]*?<\/details>/g, "");
+    expect(visibleWithoutDetails).not.toContain("Wallet Standard");
+    expect(visibleWithoutDetails).not.toContain("Swapped on Jupiter");
+    expect(visibleWithoutDetails).toContain("Converted to USDC automatically when you pay. Tender never holds your money.");
+    expect(namedHtml).toContain("<summary>Details</summary>");
+
+    // Backward compatible: invoice without shop name renders plain "Pay" heading
+    const plainRes = await app(
+      new Request("http://localhost/api/invoices", {
+        method: "POST",
+        body: JSON.stringify({
+          fiatAmount: 8,
+          fiatCurrency: "USD",
+          description: "Tea",
+          sellerAddress: sellerAddr,
+        }),
+      }),
+      {}
+    );
+    const { invoice: plainInv } = (await plainRes.json()) as { invoice: { id: string } };
+    const plainHtml = await (await app(new Request(`http://localhost/pay/${plainInv.id}`), {})).text();
+    expect(plainHtml).toContain('<h1><span class="pre">Pay</span>$8.00</h1>');
+  });
 });
