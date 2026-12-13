@@ -59,6 +59,9 @@ describe("tender-3 issue proofs", () => {
     expect(html).toMatch(/<select[^>]*id="currency-input"[^>]*name="currency"/);
     expect(html).not.toMatch(/<input[^>]*id="currency-input"/);
     expect(html).not.toContain("<datalist");
+    // Extra codes from CoinGecko are filtered to named national currencies (no BTC, SOL, XAU, SATS in the list).
+    expect(html).toContain('new Intl.DisplayNames(["en"], { type: "currency" })');
+    expect(html).toContain('code[0] === "X"');
     expect(html).toContain('<option value="USD" selected>USD');
     for (const code of DEFAULT_CURRENCY_CODES) {
       expect(html).toContain(`<option value="${code}"`);

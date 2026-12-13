@@ -403,15 +403,21 @@ export function renderSellerPage(opts: SellerPageOptions = {}): string {
     fetch("/api/currencies").then(r => r.ok ? r.json() : null).then(d => {
       if (!d || !Array.isArray(d.currencies) || !curSel) return;
       const existing = new Set(Array.from(curSel.options).map(o => o.value));
+      // CoinGecko's list also holds crypto (BTC, SOL), metals (XAU), SATS/BITS and retired codes (VEF).
+      // The form asks for the seller's own currency, so only add national currencies, with their names.
+      let names = null;
+      try { names = new Intl.DisplayNames(["en"], { type: "currency" }); } catch (_e) { return; }
       for (const raw of d.currencies) {
         const code = String(raw || "").trim().toUpperCase();
-        if (code && !existing.has(code)) {
-          const opt = document.createElement("option");
-          opt.value = code;
-          opt.textContent = code;
-          curSel.appendChild(opt);
-          existing.add(code);
-        }
+        if (!/^[A-Z]{3}$/.test(code) || code[0] === "X" || existing.has(code)) continue;
+        let name = "";
+        try { name = names.of(code) || ""; } catch (_e) { continue; }
+        if (!name || name === code || name.includes("(")) continue;
+        const opt = document.createElement("option");
+        opt.value = code;
+        opt.textContent = code + " — " + name;
+        curSel.appendChild(opt);
+        existing.add(code);
       }
       if (!userChangedCurrency) selectCurrencyIfPresent(detectedCurrency);
     }).catch(() => {});
