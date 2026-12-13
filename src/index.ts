@@ -11,7 +11,7 @@ import {
   type InvoiceStore,
 } from "./invoices/store.js";
 import { assessPayerToken, convertFiatToSettlement, SETTLEMENT_MINTS } from "./pricing/converter.js";
-import { formatFiat, formatTokenAmount } from "./pricing/format.js";
+import { DEFAULT_CURRENCY_CODES, formatFiat, formatTokenAmount } from "./pricing/format.js";
 import {
   ACTIONS_CORS_HEADERS,
   buildActionGetMetadata,
@@ -328,7 +328,7 @@ export function createTenderApp(deps: TenderDeps = {}) {
       } catch (caught) {
         captureError(caught, "index.ts:202", "warning");
         return Response.json({
-          currencies: ["USD", "EUR", "GBP", "CAD", "AUD", "MYR", "NGN", "PHP", "JPY", "CHF", "SGD", "BRL", "INR"],
+          currencies: [...DEFAULT_CURRENCY_CODES],
         });
       }
     }
@@ -857,7 +857,12 @@ export function createTenderApp(deps: TenderDeps = {}) {
       });
     }
 
-    if (request.method === "GET" && (url.pathname === "/favicon.png" || url.pathname === "/apple-touch-icon.png")) {
+    if (
+      request.method === "GET" &&
+      (url.pathname === "/favicon.png" ||
+        url.pathname === "/apple-touch-icon.png" ||
+        url.pathname === "/apple-touch-icon-precomposed.png")
+    ) {
       const png = await renderSvgToPng(FAVICON_SVG, url.pathname === "/favicon.png" ? 64 : 180);
       return new Response(png, {
         status: 200,

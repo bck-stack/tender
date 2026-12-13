@@ -1,4 +1,24 @@
 import { captureError } from "../observability.js";
+
+/** Single source of truth for the default currencies shown in the seller form and /api/currencies fallback. */
+export const DEFAULT_CURRENCIES: ReadonlyArray<{ code: string; label: string }> = [
+  { code: "USD", label: "USD — US Dollar" },
+  { code: "EUR", label: "EUR — Euro" },
+  { code: "GBP", label: "GBP — British Pound" },
+  { code: "CAD", label: "CAD — Canadian Dollar" },
+  { code: "AUD", label: "AUD — Australian Dollar" },
+  { code: "MYR", label: "MYR — Malaysian Ringgit" },
+  { code: "NGN", label: "NGN — Nigerian Naira" },
+  { code: "PHP", label: "PHP — Philippine Peso" },
+  { code: "JPY", label: "JPY — Japanese Yen" },
+  { code: "CHF", label: "CHF — Swiss Franc" },
+  { code: "SGD", label: "SGD — Singapore Dollar" },
+  { code: "BRL", label: "BRL — Brazilian Real" },
+  { code: "INR", label: "INR — Indian Rupee" },
+];
+
+export const DEFAULT_CURRENCY_CODES: readonly string[] = DEFAULT_CURRENCIES.map((c) => c.code);
+
 export const CURRENCY_SYMBOLS: Record<string, string> = {
   USD: "$",
   EUR: "€",

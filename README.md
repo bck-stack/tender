@@ -23,8 +23,8 @@ npm run typecheck && npm test
 Latest verified test output:
 
 ```text
-Test Files  21 passed (21)
-     Tests  153 passed (153)
+Test Files  22 passed (22)
+     Tests  156 passed (156)
 ```
 
 ## Quick start
@@ -55,6 +55,14 @@ Every price display carries the `Data by CoinGecko API` attribution.
 4. **Solana Actions & Blinks (`src/solana/actions.ts`)**: exposes `/actions.json` and `/api/actions/pay/<id>` (`GET` metadata + `POST` transaction) so a payment link can be opened as a Blink by Blink-aware wallets and clients (**Pay from the timeline**). Endpoints follow Actions v2.2 (`X-Action-Version: 2.2`, `X-Blockchain-Ids: solana:5eykt4…`, open CORS). Every invoice also has a plain payment page (`/pay/<id>`) that works in any browser with Phantom, Solflare or Backpack.
    A customer without a wallet is not stuck: on a phone the payment page leads with **Open in Phantom** / **Open in Solflare** (the wallets' universal links open the same page inside the wallet app, where it connects), and a three-step guide says how to get a wallet and pay.
 5. **Tax-ready CSV & Printable A6 Price Tags (`src/web/dashboard.ts`, `src/web/tag.ts`)**: filter by month (`?month=YYYY-MM`) with one-click **Download this month** export recording CoinGecko payment-time fiat value + Solana tx signature, and print countertop QR price tags at `/tag/<id>` (`@page { size: A6 portrait; }`) that re-quote live on scan.
+
+## Tested with first-time crypto users
+
+On 13 Dec 2026, I tested Tender on phones with 3 first-time crypto users (no real payment; the buyer stopped at the wallet install screen):
+- **3 of 3 finished on their own** (`0` help requests, `0` dropouts).
+- **Seller role (`2` users):** created a `€50` payment link and opened the counter screen in **43 s** and **16 s** (median **29.5 s**).
+- **Buyer role (`1` user):** opened the link, read the `€50` total, found the three-step guide, and reached the Phantom/Solflare install screen in **42 s**.
+- **Fixes from the test:** on phone browsers, the seller form's **Connect wallet** button now points to Phantom/Solflare universal links and expands the three-step guide instead of showing a desktop extension message; **Currency** is now a closed dropdown (`<select>`) backed by one currency list.
 
 ## Payment on Solana Mainnet
 

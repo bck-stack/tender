@@ -140,7 +140,7 @@ describe("Seller dashboard and receipts", () => {
     expect(taglineMatches.length).toBe(1);
     expect(homeHtml).toContain("Intl.Locale");
     expect(homeHtml).toContain("USDC is a digital dollar: 1 USDC ≈ $1. You'll receive exactly the amount you ask for.");
-    expect(homeHtml).toContain('list="currency-list"');
+    expect(homeHtml).toContain('<select id="currency-input" name="currency"');
     expect(homeHtml).toContain("Share to WhatsApp");
 
     const curJson = (await (await app(new Request("http://localhost/api/currencies"), {})).json()) as {

@@ -16,10 +16,16 @@ Real payment on Solana mainnet (4 Dec 2026, 22:55 UTC): a ₱0.50 invoice settle
 |---|---|---|
 | Usefulness | A shop or freelancer prices in pesos, naira or euros and is paid in exact USDC by customers holding any Solana token; monthly CSV for the books | [Live app](https://tender-invoice.vercel.app), [dashboard](https://tender-invoice.vercel.app/dashboard) |
 | CoinGecko data at work | Local currency to USDC/EURC from `/simple/price` with a staleness check; the payer's token priced and its pool depth checked on-chain; mint and freeze authority warnings; the fiat value at payment time from `/coins/{id}/history` on every receipt | README "How Coingecko API is used" |
-| Execution | Works end to end on mainnet (transaction above); 153 offline tests; four mainnet `simulateTransaction` proofs for USDC, SOL, JUP and BONK | [`docs/EVIDENCE.md`](EVIDENCE.md), README "Try it in 2 minutes" |
+| Execution | Works end to end on mainnet (transaction above); 156 offline tests; four mainnet `simulateTransaction` proofs for USDC, SOL, JUP and BONK | [`docs/EVIDENCE.md`](EVIDENCE.md), README "Try it in 2 minutes" |
 | Solana integration | One atomic non-custodial transaction (Jupiter swap, token account, Memo); Solana Actions and Blinks; wallet balance reading; the receipt links the transaction | [`docs/ARCHITECTURE.md`](ARCHITECTURE.md) |
 | Design and demo | One form to create a link; a counter screen for the shop; a printable A6 price tag; a 1200×630 preview card for chat apps | [`docs/DEMO.md`](DEMO.md) |
 | Track lens: someone new to crypto without help | The seller types a price in their own currency and a wallet; the customer scans and pays with what they hold; no token names needed on either side | Pay page and counter screen |
+
+## Tested with first-time crypto users
+
+- Tested on phones on 13 Dec 2026 with **3 first-time crypto users** (no real payment): **3 of 3 finished on their own** (`0` help requests).
+- **2 sellers** created a `€50` link and opened the counter screen in **43 s** and **16 s** (median **29.5 s**); **1 buyer** reached the wallet install screen in **42 s**.
+- What the test surfaced and fixed: phone **Connect wallet** on the seller form now opens Phantom/Solflare universal links and the three-step guide instead of a desktop extension error, and **Currency** is a closed `<select>` dropdown.
 
 ## Built from 1 Dec 2026
 

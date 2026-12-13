@@ -1,6 +1,6 @@
 import type { InvoiceRecord } from "../invoices/store.js";
 import { formatFiat, formatPricedUtc, formatSettlement } from "../pricing/format.js";
-import { TENDER_SHARED_CSS, tenderBrandBar } from "./seller.js";
+import { MOBILE_WALLET_HELPERS_SCRIPT, TENDER_SHARED_CSS, tenderBrandBar } from "./seller.js";
 import { billIdOf } from "./bill.js";
 
 function esc(raw: string): string {
@@ -403,17 +403,17 @@ export function renderPayerPage(inv: InvoiceRecord, origin = ""): string {
 
     // Phone browsers have no wallet extension; the wallets' universal links open this page inside
     // the wallet app, where the same Connect button works.
+    ${MOBILE_WALLET_HELPERS_SCRIPT}
     function showOpenInWallet() {
       const box = document.getElementById("open-in-wallet");
       if (!box) return;
-      const here = encodeURIComponent(location.href);
-      const ref = encodeURIComponent(location.origin);
-      document.getElementById("open-phantom").href = "https://phantom.app/ul/browse/" + here + "?ref=" + ref;
-      document.getElementById("open-solflare").href = "https://solflare.com/ul/v1/browse/" + here + "?ref=" + ref;
+      const ul = walletUniversalLinks(location.href, location.origin);
+      document.getElementById("open-phantom").href = ul.phantom;
+      document.getElementById("open-solflare").href = ul.solflare;
       box.hidden = false;
     }
     const hasInjectedWallet = Boolean(window.phantom?.solana || window.solflare || window.backpack || window.solana);
-    if (!hasInjectedWallet && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) {
+    if (!hasInjectedWallet && isPhoneBrowser()) {
       showOpenInWallet();
       // A phone browser cannot connect a wallet; opening the page in the wallet app is the way.
       const connect = document.getElementById("connect-btn");

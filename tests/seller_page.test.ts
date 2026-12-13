@@ -12,8 +12,11 @@ describe("Seller page sample wallet", () => {
     expect(renderSellerPage({ sampleSellerAddress: "not an address" })).not.toContain("Use a sample wallet");
   });
 
-  it("selects the detected currency on focus so typing replaces it", () => {
-    expect(renderSellerPage()).toContain('curSel.addEventListener("focus"');
+  it("renders Currency as a closed select with USD selected by default", () => {
+    const html = renderSellerPage();
+    expect(html).toMatch(/<select[^>]*id="currency-input"/);
+    expect(html).toContain('<option value="USD" selected>USD — US Dollar</option>');
+    expect(html).toContain("selectCurrencyIfPresent");
   });
 });
 

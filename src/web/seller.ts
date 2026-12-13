@@ -1,5 +1,28 @@
 import type { InvoiceRecord } from "../invoices/store.js";
-import { CURRENCY_SYMBOLS, REGION_TO_CURRENCY, formatFiat, formatHumanDateUtc, formatSettlement, formatTokenAmount } from "../pricing/format.js";
+import {
+  CURRENCY_SYMBOLS,
+  DEFAULT_CURRENCIES,
+  REGION_TO_CURRENCY,
+  formatFiat,
+  formatHumanDateUtc,
+  formatSettlement,
+  formatTokenAmount,
+} from "../pricing/format.js";
+
+/** Shared client-side helpers for phone detection and Phantom/Solflare universal links. */
+export const MOBILE_WALLET_HELPERS_SCRIPT = `
+    function isPhoneBrowser() {
+      return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+    }
+    function walletUniversalLinks(href, origin) {
+      const here = encodeURIComponent(href);
+      const ref = encodeURIComponent(origin);
+      return {
+        phantom: "https://phantom.app/ul/browse/" + here + "?ref=" + ref,
+        solflare: "https://solflare.com/ul/v1/browse/" + here + "?ref=" + ref,
+      };
+    }
+`;
 
 export const TENDER_SHARED_CSS = `
 /* The hidden attribute must win over component display rules (.actions, button). */
@@ -76,6 +99,7 @@ button:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
 .notice.error { border-color: #f3c3be; background: var(--err-bg); color: var(--err-fg); }
 .notice.warn { border-color: #f0d39c; background: var(--warn-bg); color: var(--warn-fg); }
 .notice.ok { border-color: #bfdcd2; background: var(--brand-soft); color: var(--brand); }
+#wallet-connect-note .notice { margin: 10px 0 0; }
 .badge { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.03em; border-radius: 999px; vertical-align: middle; }
 .badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .badge-pending { background: var(--warn-bg); color: var(--warn-fg); }
@@ -246,22 +270,9 @@ export function renderSellerPage(opts: SellerPageOptions = {}): string {
             </div>
             <div class="field">
               <label for="currency-input">Currency</label>
-              <input id="currency-input" name="currency" list="currency-list" value="USD" placeholder="Search currency (USD, EUR, GBP...)" required />
-              <datalist id="currency-list">
-                <option value="USD">USD — US Dollar</option>
-                <option value="EUR">EUR — Euro</option>
-                <option value="GBP">GBP — British Pound</option>
-                <option value="CAD">CAD — Canadian Dollar</option>
-                <option value="AUD">AUD — Australian Dollar</option>
-                <option value="MYR">MYR — Malaysian Ringgit</option>
-                <option value="NGN">NGN — Nigerian Naira</option>
-                <option value="PHP">PHP — Philippine Peso</option>
-                <option value="JPY">JPY — Japanese Yen</option>
-                <option value="CHF">CHF — Swiss Franc</option>
-                <option value="SGD">SGD — Singapore Dollar</option>
-                <option value="BRL">BRL — Brazilian Real</option>
-                <option value="INR">INR — Indian Rupee</option>
-              </datalist>
+              <select id="currency-input" name="currency" required>
+                ${DEFAULT_CURRENCIES.map((c) => `<option value="${c.code}"${c.code === "USD" ? " selected" : ""}>${escHtml(c.label)}</option>`).join("\n                ")}
+              </select>
             </div>
           </div>
 
@@ -294,6 +305,7 @@ export function renderSellerPage(opts: SellerPageOptions = {}): string {
                 <button id="connect-wallet-btn" type="button" class="secondary">Connect wallet</button>
                 ${sampleValid ? `<button id="sample-wallet-btn" type="button" class="secondary">Just trying it? Use a sample wallet</button>` : ""}
               </div>
+              <div id="wallet-connect-note" aria-live="polite"></div>
               <details id="seller-no-wallet" style="margin-top:10px;">
                 <summary><strong>No crypto wallet yet?</strong> Get a receiving address in three steps</summary>
                 <ol class="hint" style="margin:8px 0 0 18px;padding:0;line-height:1.6;">
@@ -364,7 +376,7 @@ export function renderSellerPage(opts: SellerPageOptions = {}): string {
     const REGION_CURRENCY = ${JSON.stringify(REGION_TO_CURRENCY)};
     const CURRENCY_SYMBOLS = ${JSON.stringify(CURRENCY_SYMBOLS)};
     const curSel = document.getElementById("currency-input");
-    const curList = document.getElementById("currency-list");
+    let userChangedCurrency = false;
     function detectCurrencyFromBrowser() {
       try {
         const tag = String(navigator.language || "en-US").trim();
@@ -376,27 +388,39 @@ export function renderSellerPage(opts: SellerPageOptions = {}): string {
         return "USD";
       }
     }
-    curSel.value = detectCurrencyFromBrowser();
-    // Typing a currency replaces the detected one instead of being appended to it
-    // ("USD" + "EUR" used to become "USDEUR").
-    curSel.addEventListener("focus", () => setTimeout(() => curSel.select(), 0));
-    curSel.addEventListener("blur", () => {
-      const code = curSel.value.trim().toUpperCase();
-      curSel.value = code || detectCurrencyFromBrowser();
-    });
+    function selectCurrencyIfPresent(code) {
+      if (!curSel || !code) return false;
+      const upper = String(code).trim().toUpperCase();
+      const match = Array.from(curSel.options).find(o => o.value === upper);
+      if (match) { curSel.value = upper; return true; }
+      return false;
+    }
+    const detectedCurrency = detectCurrencyFromBrowser();
+    if (!selectCurrencyIfPresent(detectedCurrency)) {
+      curSel.value = "USD";
+    }
+    curSel.addEventListener("change", () => { userChangedCurrency = true; });
     fetch("/api/currencies").then(r => r.ok ? r.json() : null).then(d => {
-      if (!d || !Array.isArray(d.currencies) || !curList) return;
-      const existing = new Set(Array.from(curList.options).map(o => o.value));
-      for (const code of d.currencies) {
-        if (!existing.has(code)) {
+      if (!d || !Array.isArray(d.currencies) || !curSel) return;
+      const existing = new Set(Array.from(curSel.options).map(o => o.value));
+      for (const raw of d.currencies) {
+        const code = String(raw || "").trim().toUpperCase();
+        if (code && !existing.has(code)) {
           const opt = document.createElement("option");
           opt.value = code;
-          curList.appendChild(opt);
+          opt.textContent = code;
+          curSel.appendChild(opt);
+          existing.add(code);
         }
       }
+      if (!userChangedCurrency) selectCurrencyIfPresent(detectedCurrency);
     }).catch(() => {});
 
+    ${MOBILE_WALLET_HELPERS_SCRIPT}
+
     const statusArea = document.getElementById("status-area");
+    // Wallet messages sit right under the Connect button, so a phone user sees them without scrolling.
+    const walletNote = document.getElementById("wallet-connect-note");
     const outputArea = document.getElementById("output-area");
     const sellerInput = document.getElementById("seller-input");
 
@@ -404,13 +428,27 @@ export function renderSellerPage(opts: SellerPageOptions = {}): string {
     // address go to the project's own test wallet.
     document.getElementById("sample-wallet-btn")?.addEventListener("click", () => {
       sellerInput.value = ${JSON.stringify(sampleValid ? sample : "")};
-      statusArea.innerHTML = '<div class="notice">Using a sample wallet so you can try the flow. Put your own address here to get paid.</div>';
+      walletNote.innerHTML = '<div class="notice">Using a sample wallet so you can try the flow. Put your own address here to get paid.</div>';
     });
 
     document.getElementById("connect-wallet-btn").addEventListener("click", async () => {
       const provider = window.solana || window.phantom?.solana || window.solflare || window.backpack;
       if (!provider || typeof provider.connect !== "function") {
-        statusArea.innerHTML = '<div class="notice warn">No browser wallet extension found. Paste any valid Solana address above.</div>';
+        if (isPhoneBrowser()) {
+          const ul = walletUniversalLinks(location.href, location.origin);
+          walletNote.innerHTML =
+            '<div class="notice warn">' +
+              '<div>On a phone, open this page in Phantom or Solflare to connect, or paste your address above.</div>' +
+              '<div class="actions" style="margin-top:10px;">' +
+                '<a class="button" href="' + ul.phantom + '" rel="noreferrer">Open in Phantom</a>' +
+                '<a class="button secondary" href="' + ul.solflare + '" rel="noreferrer">Open in Solflare</a>' +
+              '</div>' +
+            '</div>';
+          const guide = document.getElementById("seller-no-wallet");
+          if (guide) guide.open = true;
+          return;
+        }
+        walletNote.innerHTML = '<div class="notice warn">No browser wallet extension found. Paste any valid Solana address above.</div>';
         return;
       }
       try {
@@ -418,10 +456,10 @@ export function renderSellerPage(opts: SellerPageOptions = {}): string {
         const pk = res?.publicKey?.toString() || provider.publicKey?.toString();
         if (pk) {
           sellerInput.value = pk;
-          statusArea.innerHTML = '<div class="notice ok">Connected wallet: <span class="mono">' + pk + '</span></div>';
+          walletNote.innerHTML = '<div class="notice ok">Connected wallet: <span class="mono">' + pk + '</span></div>';
         }
       } catch (_err) {
-        statusArea.innerHTML = '<div class="notice error">Wallet connection was cancelled.</div>';
+        walletNote.innerHTML = '<div class="notice error">Wallet connection was cancelled.</div>';
       }
     });
 
