@@ -95,4 +95,4 @@ On 13 Dec 2026, I tested Tender on phones with 3 first-time crypto users (no rea
 - **Quote expiry (30s)**: Swap quotes expire after 30 seconds (`QUOTE_EXPIRED`) so volatile tokens cannot settle at stale exchange rates.
 - **Liquidity & authority checks**: Tokens with thin pools relative to the invoice size (`reserve < 10x` invoice or modeled impact > `3%`) or active mint/freeze authority trigger explicit warnings rather than blind routing.
 - **Storage**: Cloudflare D1 under `wrangler dev`, Turso (libSQL, same SQL) on the public Vercel deployment, and `MemoryInvoiceStore` in Vitest runs.
-- **Blink previews on X**: X only unfurls Blinks listed in Dialect's Actions registry, which was offline when we checked on 5 Dec 2026; links shared on X open the payment page instead.
+- **Blink previews on X**: X only unfurls Blinks listed in Dialect's Actions registry, which was offline when I checked on 5 Dec 2026; links shared on X open the payment page instead.
